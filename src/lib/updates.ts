@@ -2,7 +2,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 
-import { errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 
 const AUTO_KEY = "diskpilot.updates.auto";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -137,6 +137,14 @@ let started = false;
 export function startUpdateChecks(): void {
   if (started) return;
   started = true;
+  // The Windows installer asks whether to check for updates. Its answer is
+  // handed over once, so a later change in Settings is kept.
+  void api
+    .takeInstallerUpdateChoice()
+    .then((on) => {
+      if (typeof on === "boolean") useUpdates.getState().setAutoCheck(on);
+    })
+    .catch(() => {});
   const tick = () => {
     if (useUpdates.getState().autoCheck) void useUpdates.getState().checkNow();
   };

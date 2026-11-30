@@ -1,0 +1,52 @@
+DiskPilot privacy notice and license
+====================================
+
+DiskPilot scans, analyses and cleans your PC on the PC itself. Nothing about
+your files, folders or scans ever leaves it. Three things use the network:
+
+1. Email signup (required)
+   The first time DiskPilot opens, it asks for your email address before you
+   can use it, and sends it to diskpilot.live with the DiskPilot version, the
+   Windows build (for example 10.0.26100) and the processor type (x64 or Arm).
+   It is sent again once after each update, so the version on record is the
+   one you use. The email is used only for news about new versions and fixes
+   and the occasional request for feedback. It is never sold or shared, and
+   never joined with anything about your files. To have it changed or
+   deleted, write to devanshgoel.dev@gmail.com from that address.
+
+2. Update checks (your choice)
+   Once a day DiskPilot asks GitHub whether a newer version exists. Nothing
+   about you or this PC is sent with the check, and an update installs only
+   when you choose to. The installer asks whether to turn this on, and you
+   can change it any time in Settings > Updates.
+
+3. The optional assistant (off unless you add an API key)
+   When you ask it a question, the question and the storage information it
+   needs (names, paths and sizes, never file contents) go to the AI provider
+   you chose, using your own API key.
+
+The full privacy policy: https://diskpilot.live/privacy
+Code signing policy: https://diskpilot.live/code-signing
+
+
+MIT License
+
+Copyright (c) 2026 DiskPilot contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

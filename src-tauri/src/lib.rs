@@ -143,6 +143,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_environment,
             commands::get_signup,
+            commands::take_installer_update_choice,
             commands::submit_signup,
             commands::get_disk_info,
             commands::list_drives,

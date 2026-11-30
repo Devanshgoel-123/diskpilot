@@ -45,7 +45,8 @@ mod imp {
         CoInitializeEx, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
     };
     use windows::Win32::System::Registry::{
-        RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+        RegCloseKey, RegDeleteKeyValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY,
+        HKEY_CURRENT_USER, KEY_READ,
         REG_SAM_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
     };
     use windows::Win32::UI::Shell::{
@@ -343,6 +344,24 @@ mod imp {
             };
             (r == ERROR_SUCCESS).then_some(value)
         }
+    }
+
+    /// Where the installer leaves its answers (src-tauri/windows/installer-hooks.nsh).
+    const INSTALLER_KEY: &str = r"Software\DiskPilot";
+    const UPDATE_CHECK: &str = "UpdateCheck";
+
+    /// The installer's answer to "check for updates once a day?", removed as
+    /// it is read so it applies once.
+    pub fn take_installer_update_choice() -> Option<bool> {
+        let on = RegKey::open(HKEY_CURRENT_USER, INSTALLER_KEY, REG_SAM_FLAGS(0))?
+            .dword(UPDATE_CHECK)?
+            != 0;
+        let (key, name) = (wide(INSTALLER_KEY), wide(UPDATE_CHECK));
+        // SAFETY: both strings are NUL-terminated.
+        let _ = unsafe {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()))
+        };
+        Some(on)
     }
 
     /// Whether the taskbar uses the light theme, so the tray icon is drawn

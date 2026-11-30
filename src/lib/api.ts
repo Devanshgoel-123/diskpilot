@@ -64,6 +64,8 @@ export const inDesktopApp = (): boolean => isTauri();
 export const api = {
   getEnvironment: () => invoke<AppEnvironment>("get_environment"),
   getSignup: () => invoke<Signup | null>("get_signup"),
+  /** The Windows installer's answer about daily update checks, once; null when there is none. */
+  takeInstallerUpdateChoice: () => invoke<boolean | null>("take_installer_update_choice"),
   submitSignup: (email: string) => invoke<Signup>("submit_signup", { email }),
   getDiskInfo: () => invoke<DiskInfo>("get_disk_info"),
   /** Windows system areas with the tool that reclaims each; empty on macOS. */

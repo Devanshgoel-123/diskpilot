@@ -30,7 +30,7 @@ It is sent when you sign up. From version 0.6.8, it is also sent again once afte
 
 ## Update checks
 
-Once a day DiskPilot asks GitHub whether a newer version is out, and downloads it if you choose to install it. GitHub sees that request like any other visit to a public file. DiskPilot sends nothing else with it.
+Once a day DiskPilot asks GitHub whether a newer version is out, and downloads it if you choose to install it. GitHub sees that request like any other visit to a public file. DiskPilot sends nothing else with it. On Windows, the installer asks whether to turn this on; on either system you can turn it off in **Settings > Updates**.
 
 ## The optional assistant
 
