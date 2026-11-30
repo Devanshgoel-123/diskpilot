@@ -46,8 +46,7 @@ mod imp {
     };
     use windows::Win32::System::Registry::{
         RegCloseKey, RegDeleteKeyValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY,
-        HKEY_CURRENT_USER, KEY_READ,
-        REG_SAM_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+        HKEY_CURRENT_USER, KEY_READ, REG_SAM_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
     };
     use windows::Win32::UI::Shell::{
         ILFree, IShellItemImageFactory, SHCreateItemFromParsingName, SHLoadIndirectString,
@@ -359,7 +358,11 @@ mod imp {
         let (key, name) = (wide(INSTALLER_KEY), wide(UPDATE_CHECK));
         // SAFETY: both strings are NUL-terminated.
         let _ = unsafe {
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()))
+            RegDeleteKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(key.as_ptr()),
+                PCWSTR(name.as_ptr()),
+            )
         };
         Some(on)
     }
