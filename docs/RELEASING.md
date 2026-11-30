@@ -64,7 +64,31 @@ With these secrets present the build is signed, notarized and stapled, and the w
 
 The Release workflow also builds the Windows installers, `DiskPilot-Setup-x64.exe` and `DiskPilot-Setup-arm64.exe` (NSIS, installed for the current user, so no administrator rights are needed; the WebView2 bootstrapper is embedded for PCs without WebView2). Each comes with a SHA-256 checksum, a build provenance attestation and, with the updater key, a `.sig` file. The publish job adds `windows-x86_64` and `windows-aarch64` entries to the same `latest.json`, signed with the same updater key, so installed copies update themselves like the Mac app.
 
-The installers are unsigned for now, so Windows SmartScreen warns on first run and Smart App Control may block them. To sign them, get a code signing certificate (for example Azure Artifact Signing), install its signing tool on the runner, and add the repository secret `WINDOWS_SIGN_COMMAND` with Tauri's `bundle.windows.signCommand`, for example `trusted-signing-cli -e <endpoint> -a <account> -c <profile> %1`. The workflow passes it to the build when it is set; Tauri then signs the app, the uninstaller and the installer. Use the same certificate for every release, so SmartScreen reputation carries over.
+### Code signing with SignPath Foundation
+
+The installers are signed through [SignPath Foundation](https://signpath.org), which gives open-source projects a free certificate; Windows names "SignPath Foundation" as the publisher. Until it is set up, the installers are unsigned, so Windows SmartScreen warns on first run and Smart App Control may block them, and the workflow says so in a notice.
+
+The Windows job signs in two rounds, because the program goes inside the installer: it builds `diskpilot.exe` (`tauri build --no-bundle`), uploads it as an artifact and has SignPath sign it, builds the installer around the signed program (`tauri bundle`), then has SignPath sign the installer. Signing changes the installer, so the updater signature (`.sig`) is made again afterwards with `tauri signer sign`. Each round checks the signature with `Get-AuthenticodeSignature`. Each signing request waits up to two hours for approval: approve it in SignPath, so a release asks for four approvals (the app and the installer, for x64 and arm64).
+
+To set it up:
+
+1. Apply at [signpath.org/apply](https://signpath.org/apply). The conditions are on [signpath.org/terms](https://signpath.org/terms); the code signing policy they ask for is [diskpilot.live/code-signing](https://diskpilot.live/code-signing) (`site/content/code-signing.md`), linked from the home page footer and every release's notes.
+2. Turn on multi-factor authentication for GitHub and SignPath.
+3. In SignPath, connect the project to this repository with GitHub as a trusted build system, and create an artifact configuration (slug `exe-files`) that signs every `.exe` in the uploaded zip, restricted to the product name DiskPilot:
+
+   ```xml
+   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+     <zip-file>
+       <pe-file path="*.exe" product-name="DiskPilot" max-matches="unbounded">
+         <authenticode-sign />
+       </pe-file>
+     </zip-file>
+   </artifact-configuration>
+   ```
+
+4. Add the repository variable `SIGNPATH_ORGANIZATION_ID` and the secret `SIGNPATH_API_TOKEN` (an API token of a CI user that may submit to the release-signing policy). If SignPath names things differently, set `SIGNPATH_PROJECT_SLUG` (default `diskpilot`), `SIGNPATH_POLICY_SLUG` (default `release-signing`) and `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` (default `exe-files`) as repository variables.
+
+Keep the same certificate for every release, so SmartScreen reputation carries over.
 
 Pushes to `feat/windows*` branches also build both installers in CI (`installer-windows` in `ci.yml`) and attach them to the run as artifacts, to try on a PC before a release.
 

@@ -5,6 +5,7 @@
 //   ../docs/releases/v*.md                      ->  /changelog
 //   ../src/lib/shortcuts.json                   ->  /shortcuts (released shortcuts only)
 //   content/privacy.md                          ->  /privacy
+//   content/code-signing.md                     ->  /code-signing
 //   GitHub releases and repository              ->  download count and stars
 //
 // Every page reuses the header, footer and icons of index.html. The pages are
@@ -32,6 +33,7 @@ const GENERATED = [
   "changelog.html",
   "shortcuts.html",
   "privacy.html",
+  "code-signing.html",
   "guides.html",
   "compare.html",
   "404.html",
@@ -504,9 +506,10 @@ function shortcutsPage(groups, parts) {
   );
 }
 
-function privacyPage(parts) {
+// A standalone page from content/<name>.md, served at /<name>.
+function standalonePage(name, crumb, parts) {
   const { meta, body: md } = frontMatter(
-    readFileSync(join(siteDir, "content", "privacy.md"), "utf8"),
+    readFileSync(join(siteDir, "content", `${name}.md`), "utf8"),
   );
   const { html } = renderMarkdown(md);
   const updated = meta.updated
@@ -520,11 +523,11 @@ function privacyPage(parts) {
         <div class="prose">${html}</div>`;
   return page(
     {
-      path: "/privacy",
+      path: `/${name}`,
       title: meta.title,
       description: meta.description,
       body,
-      crumbs: [{ name: "Privacy", path: "/privacy" }],
+      crumbs: [{ name: crumb, path: `/${name}` }],
     },
     parts,
   );
@@ -580,6 +583,7 @@ function footerLinks(guides, compares) {
           ["Report a problem", `${GITHUB}/issues/new`],
           ["Ask a question", `${GITHUB}/discussions`],
           ["Privacy", "/privacy"],
+          ["Code signing policy", "/code-signing"],
           ["Updates on X", "https://x.com/0xgoel"],
         ])}
       </nav>`;
@@ -673,7 +677,8 @@ export async function generate() {
   );
   files.set("changelog.html", changelogPage(releaseNotes(stats), parts));
   files.set("shortcuts.html", shortcutsPage(shortcuts(latest), parts));
-  files.set("privacy.html", privacyPage(parts));
+  files.set("privacy.html", standalonePage("privacy", "Privacy", parts));
+  files.set("code-signing.html", standalonePage("code-signing", "Code signing policy", parts));
   files.set("404.html", notFoundPage(parts, guides));
 
   for (const [rel, html] of files) {
@@ -687,6 +692,7 @@ export async function generate() {
     { path: "/changelog", lastmod: stats.releases[0]?.published },
     { path: "/shortcuts" },
     { path: "/privacy" },
+    { path: "/code-signing" },
     { path: "/guides" },
     ...guides.map((g) => ({ path: g.path, lastmod: g.updated })),
     { path: "/compare" },
