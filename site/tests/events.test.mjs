@@ -60,13 +60,22 @@ test("stores a clean batch", async () => {
     calls.push({ q: strings.join("?").replace(/\s+/g, " "), values });
     return Promise.resolve([]);
   };
-  const body = { installId: ID, appVersion: "0.2.0", osVersion: "iOS-18.1", events: [{ name: "app_open", props: { streak: "3" }, at: Math.floor(Date.now() / 1000) }] };
+  const body = {
+    installId: ID,
+    appVersion: "0.2.0",
+    osVersion: "iOS-18.1",
+    events: [{ name: "app_open", props: { streak: "3" }, at: Math.floor(Date.now() / 1000) }],
+  };
   const text = JSON.stringify(body);
   const r = res();
   await handler(
     {
       method: "POST",
-      headers: { "user-agent": "DiskPilot/0.2.0 (iPhone)", "content-length": String(text.length), "x-forwarded-for": "10.0.0.9" },
+      headers: {
+        "user-agent": "DiskPilot/0.2.0 (iPhone)",
+        "content-length": String(text.length),
+        "x-forwarded-for": "10.0.0.9",
+      },
       body,
     },
     r,

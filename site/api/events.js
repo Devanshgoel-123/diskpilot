@@ -52,7 +52,8 @@ export function cleanBatch(body, now = Date.now()) {
     if (!e || typeof e !== "object" || !EVENTS.has(e.name)) continue;
     // Within the last 30 days and not in the future (a little clock skew is fine).
     const at = Number(e.at);
-    if (!Number.isFinite(at) || at * 1000 > now + 3600_000 || at * 1000 < now - 30 * 86400_000) continue;
+    if (!Number.isFinite(at) || at * 1000 > now + 3600_000 || at * 1000 < now - 30 * 86400_000)
+      continue;
     const props = {};
     if (e.props && typeof e.props === "object") {
       for (const [k, v] of Object.entries(e.props).slice(0, MAX_PROPS)) {
