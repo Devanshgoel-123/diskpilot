@@ -179,7 +179,7 @@ export async function loadStats() {
         (sum, r) =>
           sum +
           r.assets
-            .filter((a) => a.name === "DiskPilot.dmg")
+            .filter((a) => a.name === "DiskPilot.dmg" || /^DiskPilot-Setup-.+\.exe$/.test(a.name))
             .reduce((s, a) => s + a.download_count, 0),
         0,
       ),
@@ -355,10 +355,10 @@ function toc(headings) {
 
 const CTA = `<aside class="doc-cta">
           <div>
-            <h2>Try it on your own Mac</h2>
+            <h2>Try it on your own Mac or PC</h2>
             <p>Free and open source. DiskPilot only reads until you review and confirm a cleanup.</p>
           </div>
-          <a class="btn btn-primary" href="${DMG}" data-track="download" data-where="doc">
+          <a class="btn btn-primary" href="${DMG}" data-track="download" data-where="doc" data-dl>
             <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
           </a>
         </aside>`;

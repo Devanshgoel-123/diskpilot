@@ -31,7 +31,7 @@ by git; never edit them.
 
 ## Download count and stars
 
-The hero shows the total `DiskPilot.dmg` downloads (rounded down, so 299 reads
+The hero shows the total downloads of `DiskPilot.dmg` and the Windows installers (rounded down, so 299 reads
 "290+") and GitHub stars. They are fetched from the GitHub API while the site
 builds. If GitHub cannot be reached, `stats-snapshot.json` is used instead, and
 builds with `DISKPILOT_OFFLINE=1` (as in CI) always use it. Refresh it with

@@ -2609,3 +2609,8 @@ kbd {
   margin-top: 0;
   color: var(--ink);
 }
+
+/* The Windows install steps follow the Mac ones in the same section. */
+.head-windows {
+  margin-top: clamp(64px, 8vw, 112px);
+}

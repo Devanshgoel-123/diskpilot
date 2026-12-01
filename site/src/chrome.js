@@ -12,10 +12,38 @@ inject();
 
 document.documentElement.classList.add("js");
 
+// On Windows, download links marked data-dl point at the Windows installer
+// instead of the Mac disk image, and "for Mac" in their label reads "for
+// Windows". The x64 installer is the default, since Windows on Arm runs it
+// too; Chromium browsers say when the PC is Arm, and then get the Arm build.
+const RELEASE = "https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/";
+const ua = navigator.userAgentData;
+const onWindows = ua?.platform ? ua.platform === "Windows" : /Windows/.test(navigator.userAgent);
+function pointDownloads(file) {
+  document.querySelectorAll("[data-dl]").forEach((link) => {
+    link.href = RELEASE + file;
+    link.dataset.platform = "windows";
+    for (const node of link.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE)
+        node.textContent = node.textContent.replace("for Mac", "for Windows");
+    }
+  });
+}
+if (onWindows) {
+  document.documentElement.classList.add("os-windows");
+  pointDownloads("DiskPilot-Setup-x64.exe");
+  ua?.getHighEntropyValues?.(["architecture"])
+    .then((v) => v.architecture === "arm" && pointDownloads("DiskPilot-Setup-arm64.exe"))
+    .catch(() => {});
+}
+
 // Count clicks on download and GitHub links by where they were placed.
 document.querySelectorAll("[data-track]").forEach((link) => {
   link.addEventListener("click", () => {
-    track(link.dataset.track, { where: link.dataset.where ?? "unknown" });
+    track(link.dataset.track, {
+      where: link.dataset.where ?? "unknown",
+      ...(link.dataset.track === "download" ? { platform: link.dataset.platform ?? "mac" } : {}),
+    });
   });
 });
 
