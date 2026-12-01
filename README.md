@@ -179,6 +179,13 @@ Update with `brew upgrade --cask diskpilot`.
 
 New versions are published as GitHub releases. From 0.6, DiskPilot checks for them once a day and shows **DiskPilot X is available** in the sidebar, with the release notes and an **Update and restart** button; you can also check in **Settings > Updates**. Each update is signed, and the app verifies the signature before installing it. Your scan history and settings are kept. Versions before 0.6 do not update themselves: download the new version once and replace the app in Applications.
 
+### Code signing
+
+- **Mac:** the app and disk image are signed with a Developer ID and notarized by Apple.
+- **Windows:** free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Windows releases up to and including 0.6.8 were published before signing was set up and are not signed.
+
+Every release is built by GitHub Actions from this repository and carries a SHA-256 checksum and a build provenance record (`gh attestation verify`). Who can approve a release, and what the signature promises: [code signing policy](https://diskpilot.live/code-signing).
+
 ### Build from source
 
 You need:
