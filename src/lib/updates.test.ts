@@ -4,6 +4,11 @@ const check = vi.fn();
 const relaunch = vi.fn();
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: () => check() }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: () => relaunch() }));
+const invoke = vi.fn();
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string) => invoke(cmd),
+  isTauri: () => true,
+}));
 
 type DownloadEvent =
   | { event: "Started"; data: { contentLength?: number } }
@@ -31,6 +36,8 @@ async function load() {
 beforeEach(() => {
   check.mockReset();
   relaunch.mockReset();
+  invoke.mockReset();
+  invoke.mockResolvedValue(null);
   localStorage.clear();
 });
 
@@ -233,6 +240,27 @@ describe("automatic checks", () => {
     expect(check).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
     expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("follow the Windows installer's answer, once", async () => {
+    vi.useFakeTimers();
+    invoke.mockResolvedValue(false);
+    const { startUpdateChecks, useUpdates } = await load();
+    startUpdateChecks();
+    await vi.advanceTimersByTimeAsync(2 * 24 * 60 * 60 * 1000);
+    expect(invoke).toHaveBeenCalledWith("take_installer_update_choice");
+    expect(useUpdates.getState().autoCheck).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("keep the saved setting when the installer gave no answer", async () => {
+    vi.useFakeTimers();
+    invoke.mockRejectedValue(new Error("not in the desktop app"));
+    const { startUpdateChecks, useUpdates } = await load();
+    useUpdates.getState().setAutoCheck(false);
+    startUpdateChecks();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(useUpdates.getState().autoCheck).toBe(false);
   });
 
   it("never run when turned off", async () => {

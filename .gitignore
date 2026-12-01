@@ -40,6 +40,7 @@ src-tauri/examples/_preview_*.rs
 site/changelog.html
 site/shortcuts.html
 site/privacy.html
+site/code-signing.html
 site/guides.html
 site/compare.html
 site/404.html

@@ -95,6 +95,20 @@ pub fn get_environment(state: State<'_, AppState>) -> AppEnvironment {
     }
 }
 
+/// The Windows installer's answer to "check for updates once a day?", if it
+/// left one. It is taken once, so a later change in Settings is kept.
+#[tauri::command]
+pub fn take_installer_update_choice() -> Option<bool> {
+    #[cfg(windows)]
+    {
+        crate::winshell::take_installer_update_choice()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// The email this Mac signed up with, if it has.
 #[tauri::command]
 pub fn get_signup(state: State<'_, AppState>) -> Option<crate::signup::Signup> {

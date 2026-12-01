@@ -245,6 +245,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      # SignPath reads this job's details and its unsigned artifacts.
+      actions: read
     strategy:
       matrix:
         include:
@@ -256,6 +258,7 @@ jobs:
             platform: windows-aarch64
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && secrets.SIGNPATH_API_TOKEN != '' && '1' || '' }}
     defaults:
       run:
         shell: bash
@@ -280,18 +283,20 @@ jobs:
           workspaces: src-tauri
           key: ${{ matrix.target }}
       - run: pnpm install --frozen-lockfile
-      # The installer is unsigned until a code signing certificate is set up
-      # (docs/RELEASING.md). Then WINDOWS_SIGN_COMMAND holds Tauri's
-      # bundle.windows.signCommand, for example
-      #   trusted-signing-cli -e <endpoint> -a <account> -c <profile> %1
-      # and every binary and the installer are signed with it. Windows
-      # SmartScreen warns about unsigned installers.
-      # With the updater key, Tauri also signs the installer for the updater
-      # (DiskPilot_..._setup.exe.sig), which the app verifies before installing.
-      - name: Build the installer
+      # Code signing goes through SignPath Foundation's free certificate for
+      # open-source projects (docs/RELEASING.md). It is on once the repository
+      # variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are
+      # set; until then the installer is unsigned and SmartScreen warns.
+      # SignPath signs files GitHub Actions built, in two rounds: first the
+      # app (diskpilot.exe), which then goes into the installer, then the
+      # installer itself. Each round waits for the release to be approved in
+      # SignPath.
+      # With the updater key, the installer is also signed for the updater
+      # (DiskPilot_..._setup.exe.sig), which the app verifies before installing;
+      # that signature is made again over the Authenticode-signed installer.
+      - name: Build the app
         env:
           TARGET: ${{ matrix.target }}
-          WINDOWS_SIGN_COMMAND: ${{ secrets.WINDOWS_SIGN_COMMAND }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
@@ -300,19 +305,94 @@ jobs:
           else
             echo "No updater key: building without an update signature."
           fi
-          if [ -z "$WINDOWS_SIGN_COMMAND" ]; then
-            echo "No Windows signing configured: the installer is unsigned."
+          if [ "$SIGNPATH" != "1" ]; then
+            echo "::notice::SignPath is not set up: the Windows installer is unsigned."
           fi
           python - "$RUNNER_TEMP/build.json" <<'PYEOF'
           import json, os, sys
           conf = {"bundle": {}}
           if os.environ.get("TAURI_SIGNING_PRIVATE_KEY"):
               conf["bundle"]["createUpdaterArtifacts"] = True
-          if os.environ.get("WINDOWS_SIGN_COMMAND"):
-              conf["bundle"]["windows"] = {"signCommand": os.environ["WINDOWS_SIGN_COMMAND"]}
           json.dump(conf, open(sys.argv[1], "w"))
           PYEOF
-          pnpm tauri build --ci --target "$TARGET" --bundles nsis --config "$RUNNER_TEMP/build.json"
+          pnpm tauri build --ci --target "$TARGET" --no-bundle --config "$RUNNER_TEMP/build.json"
+          mkdir -p "$RUNNER_TEMP/unsigned-app"
+          cp "src-tauri/target/$TARGET/release/diskpilot.exe" "$RUNNER_TEMP/unsigned-app/"
+      - name: Upload the app for signing
+        id: unsigned-app
+        if: env.SIGNPATH == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-app-${{ matrix.arch }}
+          path: ${{ runner.temp }}/unsigned-app/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign the app
+        if: env.SIGNPATH == '1'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'diskpilot' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'exe-files' }}
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ${{ runner.temp }}/signed-app
+      - name: Use the signed app
+        if: env.SIGNPATH == '1'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          signed="$RUNNER_TEMP/signed-app/diskpilot.exe"
+          powershell -NoProfile -Command "if ((Get-AuthenticodeSignature '$signed').Status -ne 'Valid') { exit 1 }"
+          cp "$signed" "src-tauri/target/$TARGET/release/diskpilot.exe"
+      - name: Build the installer
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm tauri bundle --ci --target "$TARGET" --bundles nsis --config "$RUNNER_TEMP/build.json"
+          mkdir -p "$RUNNER_TEMP/unsigned-installer"
+          cp src-tauri/target/$TARGET/release/bundle/nsis/DiskPilot_*-setup.exe "$RUNNER_TEMP/unsigned-installer/"
+      - name: Upload the installer for signing
+        id: unsigned-installer
+        if: env.SIGNPATH == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-installer-${{ matrix.arch }}
+          path: ${{ runner.temp }}/unsigned-installer/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign the installer
+        if: env.SIGNPATH == '1'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'diskpilot' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'exe-files' }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ${{ runner.temp }}/signed-installer
+      - name: Use the signed installer
+        if: env.SIGNPATH == '1'
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          exe=$(ls src-tauri/target/$TARGET/release/bundle/nsis/DiskPilot_*-setup.exe)
+          signed="$RUNNER_TEMP/signed-installer/$(basename "$exe")"
+          powershell -NoProfile -Command "if ((Get-AuthenticodeSignature '$signed').Status -ne 'Valid') { exit 1 }"
+          cp "$signed" "$exe"
+          # Signing changed the file, so the update signature is made again.
+          if [ "${UPDATER:-}" = "1" ]; then
+            rm -f "$exe.sig"
+            pnpm tauri signer sign "$exe"
+          fi
       - name: Check the update signature
         if: env.UPDATER == '1'
         run: |
@@ -361,6 +441,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_REPO: ${{ github.repository }}
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && secrets.SIGNPATH_API_TOKEN != '' && '1' || '' }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -406,6 +487,10 @@ jobs:
             echo '```'
             echo
             echo "Check one in PowerShell with \`Get-FileHash DiskPilot-Setup-x64.exe\`."
+            if [ -n "$SIGNPATH" ]; then
+              echo
+              echo "Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). [Code signing policy](https://diskpilot.live/code-signing)."
+            fi
           } >> notes.md
       # A signed record, kept by GitHub outside the release, of which workflow
       # run and commit built this DMG. Check it with:
