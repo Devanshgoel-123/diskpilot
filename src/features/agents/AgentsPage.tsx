@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   Blocks,
   Bot,
+  Check,
   Loader2,
   MessageSquarePlus,
+  Plug,
   RefreshCw,
   ShieldCheck,
   X,
@@ -27,7 +29,8 @@ import { Panel } from "@/components/ui/panel";
 import { formatBytes, formatCount, formatRelative } from "@/lib/format";
 import { joinPath } from "@/lib/paths";
 import { useApp } from "@/lib/store";
-import type { AgentReport } from "@/lib/types";
+import { api } from "@/lib/api";
+import type { AgentReport, DiskPilotLink } from "@/lib/types";
 import { isWindows, words } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
@@ -385,6 +388,77 @@ function AgentRail({
   );
 }
 
+/** One place to let every detected agent use DiskPilot's MCP server. */
+function UseDiskPilot({ agents, links }: { agents: AgentReport[]; links: DiskPilotLink[] }) {
+  const change = useAgents((s) => s.change);
+  const busy = useAgents((s) => s.busy);
+  const rows = agents.flatMap((agent) => {
+    const link = links.find((l) => l.agent === agent.id);
+    return link ? [{ agent, link }] : [];
+  });
+  if (!rows.length) return null;
+  const todo = rows.filter((r) => !r.link.connected || r.link.outdated);
+  const connect = (id: string) =>
+    change(`diskpilot:${id}`, () => api.agentConnectDiskPilot(id, true));
+  const connectAll = async () => {
+    for (const r of todo) {
+      // Stop at the first failure; its message is shown above.
+      if (!(await connect(r.agent.id))) break;
+    }
+  };
+  return (
+    <Panel className="space-y-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Plug className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[13px] font-medium">Ask your agents about disk space</h2>
+          <p className="text-xs text-muted-foreground">
+            Connected agents can read DiskPilot&apos;s last scan and its recommendations, on this{" "}
+            {words().computer} only. They cannot delete anything: cleaning up stays here.
+          </p>
+        </div>
+        {todo.length > 1 ? (
+          <Button size="sm" variant="positive" disabled={!!busy} onClick={() => void connectAll()}>
+            Connect all
+          </Button>
+        ) : null}
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {rows.map(({ agent, link }) => {
+          const key = `diskpilot:${agent.id}`;
+          const done = link.connected && !link.outdated;
+          return (
+            <li
+              key={agent.id}
+              className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5"
+            >
+              <AgentLogo id={agent.id} size="sm" />
+              <span className="text-[13px]">{agent.name}</span>
+              {done ? (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Check className="size-3.5 text-[var(--tier-safe)]" aria-hidden />
+                  Connected
+                </span>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!!busy}
+                  aria-label={`Connect ${agent.name}`}
+                  onClick={() => void connect(agent.id)}
+                >
+                  {busy === key ? <Loader2 className="animate-spin" /> : null}
+                  {link.outdated ? "Use this copy" : "Connect"}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
 function RequestAgent() {
   const version = useApp((s) => s.env?.appVersion);
   const ask = (name: string) => {
@@ -534,70 +608,74 @@ export function AgentsPage() {
               />
             </Panel>
           ) : (
-            <div className={cn("grid gap-8", showRail && "md:grid-cols-[208px_minmax(0,1fr)]")}>
-              {showRail ? (
-                <AgentRail agents={detected} selected={agent?.id ?? ""} onSelect={select} />
-              ) : null}
-              <div className="min-w-0 space-y-8">
-                {agent ? (
-                  <section aria-label={agent.name} className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <AgentLogo id={agent.id} size="md" />
-                      <div className="min-w-0">
-                        <h2 className="text-[17px] leading-[22px] font-semibold tracking-tight">
-                          {agent.name}
-                        </h2>
-                        <p className="truncate font-mono text-2xs text-subtle-foreground">
-                          {[
-                            agent.version,
-                            `${formatBytes(agent.totalBytes)} on disk`,
-                            agent.permissions[0]?.source,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
+            <>
+              <UseDiskPilot agents={detected} links={report.diskpilot ?? []} />
+              <div className={cn("grid gap-8", showRail && "md:grid-cols-[208px_minmax(0,1fr)]")}>
+                {showRail ? (
+                  <AgentRail agents={detected} selected={agent?.id ?? ""} onSelect={select} />
+                ) : null}
+                <div className="min-w-0 space-y-8">
+                  {agent ? (
+                    <section aria-label={agent.name} className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <AgentLogo id={agent.id} size="md" />
+                        <div className="min-w-0">
+                          <h2 className="text-[17px] leading-[22px] font-semibold tracking-tight">
+                            {agent.name}
+                          </h2>
+                          <p className="truncate font-mono text-2xs text-subtle-foreground">
+                            {[
+                              agent.version,
+                              `${formatBytes(agent.totalBytes)} on disk`,
+                              agent.permissions[0]?.source,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <Posture agent={agent} />
-                    <SectionTabs agent={agent} />
-                    <div
-                      id="agent-tabpanel"
-                      role="tabpanel"
-                      aria-labelledby={`agent-tab-${tab}`}
-                      className="pt-1"
-                    >
-                      {tab === "permissions" ? (
-                        <PermissionsList agent={agent} onConfirm={setConfirm} />
-                      ) : tab === "connections" ? (
-                        <ConnectionsList
-                          agent={agent}
-                          disconnected={report.disconnected.filter((d) => d.agent === agent.id)}
-                          onConfirm={setConfirm}
-                        />
-                      ) : tab === "plugins" ? (
-                        <PluginsList agent={agent} onConfirm={setConfirm} />
-                      ) : tab === "skills" ? (
-                        <SkillsList agent={agent} onConfirm={setConfirm} />
-                      ) : (
-                        <CleanupList agent={agent} />
-                      )}
-                    </div>
-                  </section>
-                ) : (
-                  <Panel>
-                    <EmptyState
-                      icon={Blocks}
-                      title="No coding agents found"
-                      description="DiskPilot supports Claude Code, Codex, Cursor and Antigravity."
-                    />
-                  </Panel>
-                )}
-                <div className="space-y-3">
-                  <TranscriptSecrets />
-                  <RequestAgent />
+                      <Posture agent={agent} />
+                      <SectionTabs agent={agent} />
+                      <div
+                        id="agent-tabpanel"
+                        role="tabpanel"
+                        aria-labelledby={`agent-tab-${tab}`}
+                        className="pt-1"
+                      >
+                        {tab === "permissions" ? (
+                          <PermissionsList agent={agent} onConfirm={setConfirm} />
+                        ) : tab === "connections" ? (
+                          <ConnectionsList
+                            agent={agent}
+                            link={report.diskpilot?.find((l) => l.agent === agent.id)}
+                            disconnected={report.disconnected.filter((d) => d.agent === agent.id)}
+                            onConfirm={setConfirm}
+                          />
+                        ) : tab === "plugins" ? (
+                          <PluginsList agent={agent} onConfirm={setConfirm} />
+                        ) : tab === "skills" ? (
+                          <SkillsList agent={agent} onConfirm={setConfirm} />
+                        ) : (
+                          <CleanupList agent={agent} />
+                        )}
+                      </div>
+                    </section>
+                  ) : (
+                    <Panel>
+                      <EmptyState
+                        icon={Blocks}
+                        title="No coding agents found"
+                        description="DiskPilot supports Claude Code, Codex, Cursor and Antigravity."
+                      />
+                    </Panel>
+                  )}
+                  <div className="space-y-3">
+                    <TranscriptSecrets />
+                    <RequestAgent />
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       </div>

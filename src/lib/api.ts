@@ -152,6 +152,8 @@ export const api = {
   getAgentsReport: () => invoke<AgentsReport | null>("get_agents_report"),
   agentSetConnection: (agent: string, id: string, enabled: boolean) =>
     invoke<AgentsReport>("agent_set_connection", { agent, id, enabled }),
+  agentConnectDiskPilot: (agent: string, connect: boolean) =>
+    invoke<AgentsReport>("agent_connect_diskpilot", { agent, connect }),
   agentReconnect: (id: string) => invoke<AgentsReport>("agent_reconnect", { id }),
   agentForgetDisconnected: (id: string) =>
     invoke<AgentsReport>("agent_forget_disconnected", { id }),

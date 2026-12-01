@@ -924,10 +924,21 @@ export interface DisconnectedServer {
   atMs: number;
 }
 
+/** Whether an agent can use DiskPilot's own MCP server (src-tauri/src/agents/connect.rs). */
+export interface DiskPilotLink {
+  agent: string;
+  connected: boolean;
+  /** The entry runs another copy of DiskPilot; connecting again points it here. */
+  outdated: boolean;
+  /** The config file, with ~ for the home folder. */
+  file: string;
+}
+
 export interface AgentsReport {
   generatedAtMs: number;
   agents: AgentReport[];
   disconnected: DisconnectedServer[];
+  diskpilot: DiskPilotLink[];
 }
 
 // ---- Keys & secrets (src-tauri/src/keyfiles.rs) --------------------------------

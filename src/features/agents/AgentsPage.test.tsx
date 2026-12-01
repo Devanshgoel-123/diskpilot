@@ -42,6 +42,7 @@ let report: AgentsReport;
 const setConnection = vi.fn();
 const setPlugin = vi.fn();
 const removePermission = vi.fn();
+const connectDiskPilot = vi.fn();
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -52,6 +53,7 @@ vi.mock("@/lib/api", () => ({
     agentSetConnection: (...a: unknown[]) => setConnection(...a),
     agentSetPlugin: (...a: unknown[]) => setPlugin(...a),
     agentRemovePermissions: (...a: unknown[]) => removePermission(...a),
+    agentConnectDiskPilot: (...a: unknown[]) => connectDiskPilot(...a),
     agentReconnect: vi.fn(),
     agentForgetDisconnected: vi.fn(),
     getAppBadges: () => Promise.resolve({}),
@@ -66,6 +68,7 @@ import { AgentsPage } from "./AgentsPage";
 
 beforeEach(() => {
   setConnection.mockReset();
+  connectDiskPilot.mockReset();
   setPlugin.mockReset();
   removePermission.mockReset();
   useAgents.setState({
@@ -79,6 +82,9 @@ beforeEach(() => {
   report = {
     generatedAtMs: now,
     disconnected: [],
+    diskpilot: [
+      { agent: "claude-code", connected: false, outdated: false, file: "~/.claude.json" },
+    ],
     agents: [
       agent({
         permissions: [
@@ -220,6 +226,66 @@ describe("AI Agents page", () => {
     expect(setConnection).toHaveBeenCalledWith("claude-code", "claude-code|user|github", false);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("kept changing"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("connects DiskPilot's own server, then lists it on its own card", async () => {
+    connectDiskPilot.mockResolvedValue({
+      ...report,
+      diskpilot: [{ ...report.diskpilot[0], connected: true }],
+      agents: report.agents.map((a) =>
+        a.id === "claude-code"
+          ? {
+              ...a,
+              connections: [
+                ...a.connections,
+                {
+                  id: "claude-code|user|diskpilot",
+                  name: "diskpilot",
+                  transport: "Local command",
+                  target: "DiskPilot",
+                  scope: "All projects",
+                  enabled: true,
+                  source: "~/.claude.json",
+                },
+              ],
+            }
+          : a,
+      ),
+    });
+    await open();
+    fireEvent.click(screen.getByRole("tab", { name: /MCP servers/ }));
+    expect(screen.getByRole("heading", { name: "DiskPilot in Claude Code" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    });
+    expect(connectDiskPilot).toHaveBeenCalledWith("claude-code", true);
+    await screen.findByRole("button", { name: "Remove" });
+    // Not listed a second time among the other servers.
+    expect(screen.queryByRole("button", { name: "Disconnect diskpilot" })).toBeNull();
+  });
+
+  it("connects every detected agent from the panel at the top", async () => {
+    report = {
+      ...report,
+      agents: [...report.agents, agent({ id: "cursor", name: "Cursor" })],
+      diskpilot: [
+        ...report.diskpilot,
+        { agent: "cursor", connected: false, outdated: false, file: "~/.cursor/mcp.json" },
+        // Not detected, so not offered.
+        { agent: "antigravity", connected: false, outdated: false, file: "~/.gemini/x.json" },
+      ],
+    };
+    connectDiskPilot.mockImplementation(() => Promise.resolve(report));
+    await open();
+    expect(screen.getByRole("button", { name: "Connect Claude Code" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect Antigravity" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Connect all" }));
+    });
+    expect(connectDiskPilot.mock.calls).toEqual([
+      ["claude-code", true],
+      ["cursor", true],
+    ]);
   });
 
   it("groups inactive plugin skills by plugin instead of listing each one", async () => {

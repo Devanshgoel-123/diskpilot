@@ -956,6 +956,28 @@ pub async fn agent_set_connection(
     .await
 }
 
+/// Let an agent use DiskPilot's own MCP server (`DiskPilot mcp`), or stop.
+#[tauri::command]
+pub async fn agent_connect_diskpilot(
+    app: AppHandle,
+    agent: String,
+    connect: bool,
+) -> AgentsReportResult {
+    blocking(move || {
+        agent_change(&app.state::<AppState>(), |input| {
+            if connect {
+                let exe = crate::mcp::command_path().ok_or_else(|| {
+                    AppError::Other("DiskPilot could not find its own program file.".into())
+                })?;
+                agents::connect::connect(input, &agent, &exe)
+            } else {
+                agents::connect::disconnect(input, &agent)
+            }
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn agent_reconnect(app: AppHandle, id: String) -> AgentsReportResult {
     blocking(move || {
