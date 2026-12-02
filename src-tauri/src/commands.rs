@@ -1146,8 +1146,18 @@ pub async fn create_cleanup_plan(
         let running = crate::cleanup::inuse::Snapshot::take();
         planner::exclude_in_use(&mut plan, |p| running.blocker(p));
         if remeasure {
+            // Measuring a big cache folder can take many seconds; the
+            // preview waits at most this long and keeps the scanned size of
+            // anything that is not done by then.
+            let deadline = std::time::Instant::now() + planner::REMEASURE_BUDGET;
             planner::refresh_sizes(&mut plan, |p| {
-                p.symlink_metadata().ok().map(|_| scanner::measure(p))
+                if p.symlink_metadata().is_err() {
+                    return planner::Remeasured::Missing;
+                }
+                match scanner::measure_until(p, Some(deadline)) {
+                    Some(bytes) => planner::Remeasured::Size(bytes),
+                    None => planner::Remeasured::TooSlow,
+                }
             });
         }
         Ok(plan)

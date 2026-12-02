@@ -162,19 +162,39 @@ pub fn exclude_in_use(plan: &mut CleanupPlan, blocker: impl Fn(&Path) -> Option<
 /// Results older than this are re-measured when a preview is built.
 pub const REMEASURE_AFTER_MS: i64 = 10 * 60 * 1000;
 
+/// How long building a preview may spend re-measuring.
+pub const REMEASURE_BUDGET: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// What re-measuring one item found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remeasured {
+    /// The path no longer exists.
+    Missing,
+    Size(u64),
+    /// Measuring took too long; the scanned size is kept.
+    TooSlow,
+}
+
 /// Replace scanned sizes with what is on disk now, so a preview built from
 /// older (for example, saved) results shows current figures. Items that no
-/// longer exist move to `rejected`. `measure` returns `None` for a missing
-/// path.
-pub fn refresh_sizes(plan: &mut CleanupPlan, measure: impl Fn(&Path) -> Option<u64>) {
+/// longer exist move to `rejected`. Items are measured side by side, and
+/// one too big to measure quickly keeps its scanned size, so the preview
+/// never waits on a single huge folder.
+pub fn refresh_sizes(plan: &mut CleanupPlan, measure: impl Fn(&Path) -> Remeasured + Sync) {
+    use rayon::prelude::*;
     let items = std::mem::take(&mut plan.items);
-    for mut item in items {
-        match measure(Path::new(&item.path)) {
-            Some(bytes) => {
+    let found: Vec<Remeasured> = items
+        .par_iter()
+        .map(|item| measure(Path::new(&item.path)))
+        .collect();
+    for (mut item, found) in items.into_iter().zip(found) {
+        match found {
+            Remeasured::Size(bytes) => {
                 item.bytes = bytes;
                 plan.items.push(item);
             }
-            None => plan.rejected.push(PlanRejection {
+            Remeasured::TooSlow => plan.items.push(item),
+            Remeasured::Missing => plan.rejected.push(PlanRejection {
                 recommendation_id: item.recommendation_id,
                 path: item.path,
                 reason: "No longer exists. It was moved or removed after the scan.".into(),
@@ -417,11 +437,51 @@ mod tests {
             0,
         );
         assert_eq!(plan.items.len(), 2);
-        refresh_sizes(&mut plan, |p| (p == Path::new(&nm)).then_some(42));
+        refresh_sizes(&mut plan, |p| {
+            if p == Path::new(&nm) {
+                Remeasured::Size(42)
+            } else {
+                Remeasured::Missing
+            }
+        });
         assert_eq!(plan.items.len(), 1);
         assert_eq!(plan.items[0].bytes, 42);
         assert_eq!(plan.total_bytes, 42);
         assert_eq!(plan.rejected.len(), 1);
         assert_eq!(plan.rejected[0].path, cache);
+    }
+
+    #[test]
+    fn an_item_too_big_to_measure_quickly_keeps_its_scanned_size() {
+        let (_d, home) = fixture();
+        let nm = home.join("proj/node_modules").display().to_string();
+        let cache = home.join("Library/Caches/com.x").display().to_string();
+        let recs = vec![
+            rec(&nm, "node.node-modules", vec![CleanupMethod::Trash]),
+            rec(&cache, "library.caches", vec![CleanupMethod::Trash]),
+        ];
+        let ids = vec![nm.clone(), cache.clone()];
+        let mut plan = build_plan(
+            "p".into(),
+            &recs,
+            &ids,
+            CleanupMethod::Trash,
+            &home,
+            &home,
+            0,
+        );
+        refresh_sizes(&mut plan, |p| {
+            if p == Path::new(&nm) {
+                Remeasured::TooSlow
+            } else {
+                Remeasured::Size(7)
+            }
+        });
+        // Order is kept, and the slow one shows what the scan found.
+        assert_eq!(plan.items[0].path, nm);
+        assert_eq!(plan.items[0].bytes, 100);
+        assert_eq!(plan.items[1].bytes, 7);
+        assert_eq!(plan.total_bytes, 107);
+        assert!(plan.rejected.is_empty());
     }
 }

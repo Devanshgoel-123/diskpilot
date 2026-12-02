@@ -1108,21 +1108,37 @@ pub fn heavy_directories(index: &DirIndex, root: &Path, limit: usize) -> Vec<(Pa
 /// as the scanner: no symlinks followed, one volume, hard links once.
 /// Unreadable entries are skipped.
 pub fn measure(path: &Path) -> u64 {
+    measure_until(path, None).unwrap_or(0)
+}
+
+/// Like [`measure`], but gives up at `deadline` and returns `None`, for
+/// callers that would rather show an older figure than keep someone waiting.
+pub fn measure_until(path: &Path, deadline: Option<std::time::Instant>) -> Option<u64> {
     let Ok(root_meta) = fs::symlink_metadata(path) else {
-        return 0;
+        return Some(0);
     };
     if !root_meta.is_dir() {
-        return allocated_bytes(&root_meta);
+        return Some(allocated_bytes(&root_meta));
     }
     let dev = platform::device(&root_meta);
     let mut seen = HashSet::new();
     let mut total = allocated_bytes(&root_meta);
     let mut stack = vec![path.to_path_buf()];
+    let mut entries_seen: u32 = 0;
+    let late = || deadline.is_some_and(|d| std::time::Instant::now() >= d);
     while let Some(dir) = stack.pop() {
+        if late() {
+            return None;
+        }
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
+            // Some folders hold hundreds of thousands of files.
+            entries_seen = entries_seen.wrapping_add(1);
+            if entries_seen % 1024 == 0 && late() {
+                return None;
+            }
             let Ok(meta) = entry.metadata() else { continue };
             let ft = meta.file_type();
             if ft.is_dir() {
@@ -1137,7 +1153,7 @@ pub fn measure(path: &Path) -> u64 {
             }
         }
     }
-    total
+    Some(total)
 }
 
 #[cfg(test)]
