@@ -815,6 +815,7 @@ mod imp {
             .collect();
         apps.sort_by_key(|a| std::cmp::Reverse(a.app_bytes.unwrap_or(0) + a.data_bytes));
         leftovers.sort_by_key(|l| std::cmp::Reverse(l.bytes));
+        crate::apps::save_size_cache();
         AppStorageReport {
             apps,
             leftovers,

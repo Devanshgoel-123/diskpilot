@@ -536,24 +536,75 @@ pub(crate) fn size_of(path: &Path, index: &crate::scanner::DirIndex) -> Option<u
     }
 }
 
+/// Measured app sizes, keyed by path, with the bundle's modification time
+/// (ms) when it was measured. Kept in DiskPilot's data folder so the
+/// Applications page does not measure every app again after each launch
+/// (about 4 s for 50 apps); an app whose bundle changed is measured again.
+type SizeCache = HashMap<PathBuf, (Option<i64>, u64)>;
+
+const SIZE_CACHE_FILE: &str = "app-sizes.json";
+
+fn size_cache_file() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    dirs::data_dir().map(|d| d.join("dev.diskpilot.app").join(SIZE_CACHE_FILE))
+}
+
+fn size_cache() -> &'static Mutex<(SizeCache, bool)> {
+    static CACHE: OnceLock<Mutex<(SizeCache, bool)>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let saved: SizeCache = size_cache_file()
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice::<Vec<(PathBuf, Option<i64>, u64)>>(&b).ok())
+            .map(|v| v.into_iter().map(|(p, t, b)| (p, (t, b))).collect())
+            .unwrap_or_default();
+        Mutex::new((saved, false))
+    })
+}
+
+/// Save newly measured sizes, if any.
+pub(crate) fn save_size_cache() {
+    let Some(file) = size_cache_file() else {
+        return;
+    };
+    let mut guard = size_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if !guard.1 {
+        return;
+    }
+    let rows: Vec<(&PathBuf, Option<i64>, u64)> =
+        guard.0.iter().map(|(p, (t, b))| (p, *t, *b)).collect();
+    if let Ok(bytes) = serde_json::to_vec(&rows) {
+        let tmp = file.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, &file).is_ok() {
+            guard.1 = false;
+        }
+    }
+}
+
 pub(crate) fn bundle_bytes(path: &Path) -> Option<u64> {
-    type Measured = (Option<std::time::SystemTime>, u64);
-    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Measured>>> = OnceLock::new();
     if path.starts_with("/System") {
         return None;
     }
-    let mtime = path.metadata().and_then(|m| m.modified()).ok();
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some((t, b)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
-        if *t == mtime {
+    let mtime = path
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(crate::scanner::to_ms);
+    if let Some((t, b)) = size_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .0
+        .get(path)
+    {
+        if *t == mtime && mtime.is_some() {
             return Some(*b);
         }
     }
     let bytes = crate::scanner::measure(path);
-    cache
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(path.to_path_buf(), (mtime, bytes));
+    let mut guard = size_cache().lock().unwrap_or_else(|e| e.into_inner());
+    guard.0.insert(path.to_path_buf(), (mtime, bytes));
+    guard.1 = true;
     Some(bytes)
 }
 
@@ -714,6 +765,7 @@ pub fn app_storage(home: &Path, scan: Option<&crate::scanner::DirIndex>) -> AppS
         .collect();
     apps.sort_by_key(|a| std::cmp::Reverse(a.app_bytes.unwrap_or(0) + a.data_bytes));
     leftovers.sort_by_key(|l| std::cmp::Reverse(l.bytes));
+    save_size_cache();
     AppStorageReport {
         apps,
         leftovers,
