@@ -309,8 +309,10 @@ fn scan_line(line: &[u8]) -> Vec<(&'static str, String)> {
         .collect()
 }
 
+/// Byte search. memchr's SIMD search: this runs for every credential
+/// pattern over every transcript line, gigabytes for heavy agent users.
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    hay.windows(needle.len()).position(|w| w == needle)
+    memchr::memmem::find(hay, needle)
 }
 
 fn skip_rest_of_line(reader: &mut impl BufRead) {
