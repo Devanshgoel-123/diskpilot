@@ -94,6 +94,7 @@ describe("UpdateBanner", () => {
         os: "macos",
         arch: "aarch64",
         appVersion: "0.6.0",
+        storeManaged: false,
         readOnly: false,
         updateBlocked:
           "To update, quit DiskPilot, drag it into Applications, and open it from there.",

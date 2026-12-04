@@ -27,6 +27,9 @@
           "url": "ms-settings:*"
         },
         {
+          "url": "ms-windows-store://downloadsandupdates"
+        },
+        {
           "url": "https://diskpilot.live/privacy"
         },
         {

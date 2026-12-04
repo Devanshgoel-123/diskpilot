@@ -1,3 +1,4 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ export function UpdatesSettings() {
   const { autoCheck, setAutoCheck, checking, update, upToDate, lastCheckedMs, error, checkNow } =
     useUpdates();
 
+  const storeManaged = useApp((s) => !!s.env?.storeManaged);
+
   const status = checking
     ? "Checking…"
     : error
@@ -24,6 +27,25 @@ export function UpdatesSettings() {
           : lastCheckedMs
             ? `Last checked ${formatRelative(lastCheckedMs)}.`
             : `You have version ${version ?? "—"}.`;
+
+  if (storeManaged) {
+    return (
+      <Section title="Updates">
+        <Setting
+          label="Updates from the Microsoft Store"
+          description={`You have version ${version ?? "—"}. The Microsoft Store installs new versions of DiskPilot.`}
+          control={
+            <Button
+              variant="secondary"
+              onClick={() => void openUrl("ms-windows-store://downloadsandupdates")}
+            >
+              Open the Store
+            </Button>
+          }
+        />
+      </Section>
+    );
+  }
 
   return (
     <Section title="Updates">

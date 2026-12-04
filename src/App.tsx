@@ -120,10 +120,13 @@ export function App() {
     idle(preloadPages);
   }, []);
 
-  // Look for a newer DiskPilot shortly after launch, then daily.
+  // Look for a newer DiskPilot shortly after launch, then daily. A copy
+  // from the Microsoft Store is updated by the Store instead.
+  const envReady = useApp((s) => !!s.env);
+  const storeManaged = useApp((s) => !!s.env?.storeManaged);
   useEffect(() => {
-    if (inDesktopApp()) startUpdateChecks();
-  }, []);
+    if (inDesktopApp() && envReady && !storeManaged) startUpdateChecks();
+  }, [envReady, storeManaged]);
 
   // Shortcuts from the menu bar (tray) item.
   useEffect(() => {

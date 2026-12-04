@@ -3,6 +3,7 @@ import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notif
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "@/lib/api";
+import { useApp } from "@/lib/store";
 import type { Schedule } from "@/lib/types";
 import { isWindows, words } from "@/lib/platform";
 
@@ -18,16 +19,20 @@ export function BackgroundSettings() {
   const [error, setError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
+  // A Store app starts at sign-in through its package, not the Run key the
+  // autostart plugin writes; not offered there yet.
+  const storeManaged = useApp((s) => !!s.env?.storeManaged);
 
   useEffect(() => {
     void api
       .getSchedule()
       .then(setSchedule)
       .catch((e: unknown) => setError(errorMessage(e)));
+    if (storeManaged) return;
     void isEnabled()
       .then(setAtLogin)
       .catch(() => setAtLogin(false));
-  }, []);
+  }, [storeManaged]);
 
   const save = async (next: Schedule) => {
     setError(null);
@@ -80,25 +85,28 @@ export function BackgroundSettings() {
 
   const w = words();
   const atLoginLabel = isWindows() ? "Open at sign-in" : "Open at login";
-  const needsLogin = schedule && (schedule.rescan !== "off" || schedule.reminder) && !atLogin;
+  const needsLogin =
+    !storeManaged && schedule && (schedule.rescan !== "off" || schedule.reminder) && !atLogin;
 
   return (
     <Section title="In the background" id="background">
-      <Setting
-        label={atLoginLabel}
-        description={`Start DiskPilot in the ${w.tray} when you ${w.logIn}, without opening its window.`}
-        control={
-          <input
-            type="checkbox"
-            role="switch"
-            checked={!!atLogin}
-            disabled={atLogin === null}
-            onChange={(e) => void toggleLogin(e.target.checked)}
-            aria-label={atLoginLabel}
-            className="size-4 accent-[var(--accent)]"
-          />
-        }
-      />
+      {storeManaged ? null : (
+        <Setting
+          label={atLoginLabel}
+          description={`Start DiskPilot in the ${w.tray} when you ${w.logIn}, without opening its window.`}
+          control={
+            <input
+              type="checkbox"
+              role="switch"
+              checked={!!atLogin}
+              disabled={atLogin === null}
+              onChange={(e) => void toggleLogin(e.target.checked)}
+              aria-label={atLoginLabel}
+              className="size-4 accent-[var(--accent)]"
+            />
+          }
+        />
+      )}
       <Setting
         label="Rescan automatically"
         description="When the last results are older than this, DiskPilot scans the same folder again. Scanning only reads; nothing is removed."
