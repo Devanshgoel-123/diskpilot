@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/windows*"]
+    branches: [main, "feat/windows*", "feat/microsoft-store*"]
   pull_request:
   workflow_dispatch:
 
