@@ -5,9 +5,9 @@
 //! only the entries named in that preview. Anything moved to the Trash after
 //! the preview is left alone, and an entry that is no longer there is skipped.
 //!
-//! Removal walks each entry itself, file by file, so it can report real
-//! progress, stop between files when the user cancels, and record exactly what
-//! could not be removed. Symbolic links are removed as links and never
+//! Removal walks each entry itself, folders side by side, so it can report
+//! real progress, stop between files when the user cancels, and record exactly
+//! what could not be removed. Symbolic links are removed as links and never
 //! followed, and the walk never crosses onto another volume.
 
 use std::collections::HashMap;
@@ -15,8 +15,8 @@ use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -263,26 +263,60 @@ fn entry_path(trash: &Path, name: &str) -> Option<PathBuf> {
     }
 }
 
+/// What one entry's removal did, shared by the threads removing it.
 #[derive(Default)]
 struct Walk {
+    bytes: AtomicU64,
+    files: AtomicU64,
+    failures: AtomicU64,
+    first_error: Mutex<Option<io::Error>>,
+    permission_denied: AtomicBool,
+    cancelled: AtomicBool,
+}
+
+impl Walk {
+    fn fail(&self, e: io::Error) {
+        self.failures.fetch_add(1, Ordering::Relaxed);
+        if e.kind() == io::ErrorKind::PermissionDenied {
+            self.permission_denied.store(true, Ordering::Relaxed);
+        }
+        let mut first = self.first_error.lock().unwrap_or_else(|e| e.into_inner());
+        if first.is_none() {
+            *first = Some(e);
+        }
+    }
+
+    fn bytes(&self) -> u64 {
+        self.bytes.load(Ordering::Relaxed)
+    }
+
+    fn files(&self) -> u64 {
+        self.files.load(Ordering::Relaxed)
+    }
+
+    fn done(self) -> Walked {
+        Walked {
+            bytes: self.bytes.into_inner(),
+            files: self.files.into_inner(),
+            failures: self.failures.into_inner(),
+            first_error: self
+                .first_error
+                .into_inner()
+                .unwrap_or_else(|e| e.into_inner()),
+            permission_denied: self.permission_denied.into_inner(),
+            cancelled: self.cancelled.into_inner(),
+        }
+    }
+}
+
+/// [`Walk`] once removal has finished.
+struct Walked {
     bytes: u64,
     files: u64,
     failures: u64,
     first_error: Option<io::Error>,
     permission_denied: bool,
     cancelled: bool,
-}
-
-impl Walk {
-    fn fail(&mut self, e: io::Error) {
-        self.failures += 1;
-        if e.kind() == io::ErrorKind::PermissionDenied {
-            self.permission_denied = true;
-        }
-        if self.first_error.is_none() {
-            self.first_error = Some(e);
-        }
-    }
 }
 
 /// Let the owner change a folder they own but made read-only, as Finder does
@@ -321,15 +355,22 @@ fn chmod_nofollow(path: &Path, mode: u32) -> bool {
 }
 
 /// Remove `path` and everything under it. Returns true when nothing is left.
+///
+/// Subfolders are removed side by side: deleting is mostly waiting on the
+/// file system, and one file at a time took over a minute for a Trash of
+/// 370,000 files. Each child is still checked on its own (never a link
+/// followed, never another volume), and a folder is removed only once
+/// everything in it is gone.
 fn remove_tree(
     path: &Path,
     dev: u64,
     cancel: &AtomicBool,
-    walk: &mut Walk,
-    tick: &mut dyn FnMut(&Walk),
+    walk: &Walk,
+    tick: &(dyn Fn(&Walk) + Sync),
 ) -> bool {
+    use rayon::prelude::*;
     if cancel.load(Ordering::Relaxed) {
-        walk.cancelled = true;
+        walk.cancelled.store(true, Ordering::Relaxed);
         return false;
     }
     let meta = match fs::symlink_metadata(path) {
@@ -354,20 +395,21 @@ fn remove_tree(
                 chmod_nofollow(path, meta.mode() & 0o7777);
             }
         };
+        let mut folders = Vec::new();
         let mut all = true;
         match fs::read_dir(path) {
             Ok(rd) => {
                 for child in rd {
                     match child {
+                        // Files go now, one after another: deleting several
+                        // files from one folder at once only queues them on
+                        // that folder. Folders are done side by side below.
+                        Ok(c) if c.file_type().is_ok_and(|t| t.is_dir()) => folders.push(c.path()),
                         Ok(c) => all &= remove_tree(&c.path(), dev, cancel, walk, tick),
                         Err(e) => {
                             walk.fail(e);
                             all = false;
                         }
-                    }
-                    if walk.cancelled {
-                        relock();
-                        return false;
                     }
                 }
             }
@@ -377,13 +419,24 @@ fn remove_tree(
                 return false;
             }
         }
-        if !all {
+        // Every child is attempted, even after one fails, so the result
+        // lists everything that could not be removed.
+        if walk.cancelled.load(Ordering::Relaxed) {
+            relock();
+            return false;
+        }
+        all &= folders
+            .par_iter()
+            .map(|c| remove_tree(c, dev, cancel, walk, tick))
+            .reduce(|| true, |a, b| a && b);
+        if walk.cancelled.load(Ordering::Relaxed) || !all {
             relock();
             return false;
         }
         match fs::remove_dir(path) {
             Ok(()) => {
-                walk.bytes += allocated_bytes(&meta);
+                walk.bytes
+                    .fetch_add(allocated_bytes(&meta), Ordering::Relaxed);
                 true
             }
             Err(e) => {
@@ -396,8 +449,8 @@ fn remove_tree(
         // Files and symbolic links alike: removing a link never touches its target.
         match fs::remove_file(path) {
             Ok(()) => {
-                walk.bytes += freed_bytes(&meta);
-                walk.files += 1;
+                walk.bytes.fetch_add(freed_bytes(&meta), Ordering::Relaxed);
+                walk.files.fetch_add(1, Ordering::Relaxed);
                 tick(walk);
                 true
             }
@@ -436,7 +489,7 @@ pub fn empty(
     preview: &TrashPreview,
     trash: &Path,
     cancel: &AtomicBool,
-    progress: &mut dyn FnMut(TrashProgress),
+    progress: &mut (dyn FnMut(TrashProgress) + Send),
 ) -> TrashResult {
     let started = now_ms();
     let total = preview.entries.len();
@@ -519,22 +572,30 @@ pub fn empty(
             current: Some(entry.name.clone()),
             not_removed: not_removed.clone(),
         });
-        let mut walk = Walk::default();
-        let mut tick = |w: &Walk| {
-            if last_tick.elapsed() >= PROGRESS_EVERY {
-                last_tick = Instant::now();
-                progress(TrashProgress {
+        let walk = Walk::default();
+        // Removal threads report through this; whichever thread finds it
+        // free and the interval passed sends the update, the others go on.
+        let reporter = Mutex::new((last_tick, &mut *progress));
+        let tick = |w: &Walk| {
+            let Ok(mut r) = reporter.try_lock() else {
+                return;
+            };
+            if r.0.elapsed() >= PROGRESS_EVERY {
+                r.0 = Instant::now();
+                (r.1)(TrashProgress {
                     preview_id: preview.id.clone(),
                     entries_done: i,
                     entries_total: total,
-                    bytes_removed: bytes_done + w.bytes,
-                    files_removed: files_done + w.files,
+                    bytes_removed: bytes_done + w.bytes(),
+                    files_removed: files_done + w.files(),
                     current: Some(entry.name.clone()),
                     not_removed: not_removed.clone(),
                 });
             }
         };
-        let gone = remove_tree(&path, meta.dev(), cancel, &mut walk, &mut tick);
+        let gone = remove_tree(&path, meta.dev(), cancel, &walk, &tick);
+        last_tick = reporter.into_inner().unwrap_or_else(|e| e.into_inner()).0;
+        let walk = walk.done();
         bytes_done += walk.bytes;
         files_done += walk.files;
         permission_denied |= walk.permission_denied;

@@ -498,11 +498,11 @@ function Working({
   return (
     <>
       <DialogTitle className="text-[17px]">
-        {stopping ? "Stopping after the current file…" : `Emptying the ${words().trash}…`}
+        {stopping ? "Stopping…" : `Emptying the ${words().trash}…`}
       </DialogTitle>
       <DialogDescription className="mt-1 text-[13px]">
-        Deleting one file at a time. Stopping leaves anything not yet deleted in the {words().trash}
-        .
+        Hundreds of thousands of files can take a minute. Stopping leaves anything not yet deleted
+        in the {words().trash}.
       </DialogDescription>
 
       <p className="mt-4 flex items-baseline gap-2">
