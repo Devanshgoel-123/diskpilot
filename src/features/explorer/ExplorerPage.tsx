@@ -104,6 +104,10 @@ function CleanupCell({
   );
 }
 
+/** Whether the event started on a row's checkbox, which only ticks the row. */
+const onCheckbox = (ev: { target: EventTarget }) =>
+  ev.target instanceof HTMLInputElement && ev.target.type === "checkbox";
+
 function Breadcrumbs({
   listing,
   home,
@@ -435,9 +439,10 @@ export function ExplorerPage() {
                         key={e.path}
                         tabIndex={0}
                         aria-selected={selected === e.path}
-                        onClick={() => setSelected(e.path)}
-                        onDoubleClick={() => open(e)}
+                        onClick={(ev) => !onCheckbox(ev) && setSelected(e.path)}
+                        onDoubleClick={(ev) => !onCheckbox(ev) && open(e)}
                         onKeyDown={(ev) => {
+                          if (onCheckbox(ev)) return;
                           if (ev.key === "Enter") open(e);
                           if (ev.key === " ") {
                             ev.preventDefault();
@@ -455,9 +460,6 @@ export function ExplorerPage() {
                             checked={chosen.has(e.path)}
                             disabled={e.kind === "symlink"}
                             onChange={() => togglePick(e)}
-                            onClick={(ev) => ev.stopPropagation()}
-                            onDoubleClick={(ev) => ev.stopPropagation()}
-                            onKeyDown={(ev) => ev.stopPropagation()}
                             aria-label={`Select ${e.name}`}
                             title={
                               e.kind === "symlink"

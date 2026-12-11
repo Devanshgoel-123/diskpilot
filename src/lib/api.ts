@@ -147,8 +147,7 @@ export const api = {
   planFileKindCleanup: (paths: string[]) =>
     invoke<CleanupPlan>("plan_file_kind_cleanup", { paths }),
   /** Files and folders picked in Storage, to move to the Trash after review. */
-  planStorageCleanup: (paths: string[]) =>
-    invoke<CleanupPlan>("plan_storage_cleanup", { paths }),
+  planStorageCleanup: (paths: string[]) => invoke<CleanupPlan>("plan_storage_cleanup", { paths }),
 
   analyzeDevTools: () => invoke<DevToolsReport>("analyze_dev_tools"),
   getDevToolsReport: () => invoke<DevToolsReport | null>("get_dev_tools_report"),
