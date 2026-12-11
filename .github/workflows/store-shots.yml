@@ -17,7 +17,7 @@ jobs:
         run: |
           $proj = "$HOME\code\diskpilot"
           git clone -q . $proj
-          Push-Location $proj; npm ci --no-audit --no-fund; Pop-Location
+          Push-Location $proj; npx --yes pnpm@10 install --frozen-lockfile; Pop-Location
           Copy-Item src-tauri\examples\_store_dump.rs "$proj\src-tauri\examples\"
       - name: Build and dump
         shell: pwsh
