@@ -6,6 +6,7 @@
 //! case anything changed in between). This module is the only place in
 //! DiskPilot that removes files.
 
+pub mod chosen;
 pub mod executor;
 pub mod inuse;
 pub mod planner;
