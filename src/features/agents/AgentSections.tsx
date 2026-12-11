@@ -13,6 +13,7 @@ import type {
   AgentReport,
   AgentSkill,
   DisconnectedServer,
+  DiskPilotLink,
 } from "@/lib/types";
 import { usePage } from "@/lib/usePage";
 import { words } from "@/lib/platform";
@@ -402,28 +403,105 @@ export function PermissionsList({
 
 // ---- MCP servers ---------------------------------------------------------------
 
+function DiskPilotConnection({
+  agent,
+  link,
+  onConfirm,
+}: {
+  agent: AgentReport;
+  link: DiskPilotLink;
+  onConfirm: (c: Confirmation) => void;
+}) {
+  const change = useAgents((s) => s.change);
+  const key = `diskpilot:${agent.id}`;
+  const connect = () => void change(key, () => api.agentConnectDiskPilot(agent.id, true));
+  return (
+    <Section
+      title={`DiskPilot in ${agent.name}`}
+      description={`Lets ${agent.name} read DiskPilot's last scan: what is using space and what is safe to clean. It cannot delete anything; cleaning up stays here, where you confirm each item.`}
+    >
+      <Row
+        title={
+          <>
+            <Plug className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="truncate font-medium">diskpilot</span>
+            {link.outdated ? (
+              <Tint color={KEEP}>Runs another copy of DiskPilot</Tint>
+            ) : link.connected ? (
+              <Tint color={SAFE}>Connected</Tint>
+            ) : null}
+          </>
+        }
+        sub={`Local command · ${link.file} · from ${agent.name}'s next session`}
+        action={
+          <>
+            {link.connected ? (
+              <ActionButton
+                busyKey={`${key}:off`}
+                variant="ghost"
+                onClick={() =>
+                  onConfirm({
+                    title: `Remove DiskPilot from ${agent.name}?`,
+                    action: "Remove",
+                    destructive: true,
+                    body: (
+                      <>
+                        <p>
+                          {agent.name} stops using DiskPilot&apos;s tools from its next session. You
+                          can connect it again here.
+                        </p>
+                        <p>A copy of {link.file} is saved first.</p>
+                      </>
+                    ),
+                    run: () =>
+                      change(`${key}:off`, () => api.agentConnectDiskPilot(agent.id, false)),
+                  })
+                }
+              >
+                Remove
+              </ActionButton>
+            ) : null}
+            {!link.connected || link.outdated ? (
+              <ActionButton busyKey={key} variant="positive" onClick={connect}>
+                {link.outdated ? "Use this copy" : "Connect"}
+              </ActionButton>
+            ) : null}
+          </>
+        }
+      />
+    </Section>
+  );
+}
+
 export function ConnectionsList({
   agent,
+  link,
   disconnected,
   onConfirm,
 }: {
   agent: AgentReport;
+  link?: DiskPilotLink;
   disconnected: DisconnectedServer[];
   onConfirm: (c: Confirmation) => void;
 }) {
   const change = useAgents((s) => s.change);
   const canToggle = agent.id === "codex";
+  // DiskPilot's own entry has its own card above.
+  const connections = link?.connected
+    ? agent.connections.filter((c) => !(c.name === "diskpilot" && c.scope === "All projects"))
+    : agent.connections;
 
   return (
     <div className="space-y-6">
+      {link ? <DiskPilotConnection agent={agent} link={link} onConfirm={onConfirm} /> : null}
       <Section
         title="MCP servers"
-        count={agent.connections.length}
+        count={connections.length}
         description={`Tools and data sources ${agent.name} can reach. Disconnect the ones you no longer use.`}
       >
-        {agent.connections.length ? (
+        {connections.length ? (
           <PagedList
-            items={agent.connections}
+            items={connections}
             label="servers"
             render={(c) => (
               <Row

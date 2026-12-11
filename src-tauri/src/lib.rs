@@ -22,6 +22,7 @@ pub mod filekinds;
 pub mod fsmode;
 pub mod history;
 pub mod keyfiles;
+pub mod mcp;
 pub mod model;
 pub mod platform;
 pub mod preview;
@@ -195,6 +196,7 @@ pub fn run() {
             commands::analyze_agents,
             commands::get_agents_report,
             commands::agent_set_connection,
+            commands::agent_connect_diskpilot,
             commands::agent_reconnect,
             commands::agent_forget_disconnected,
             commands::agent_set_plugin,

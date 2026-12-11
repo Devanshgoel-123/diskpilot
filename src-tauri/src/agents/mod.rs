@@ -16,6 +16,7 @@
 pub mod antigravity;
 pub mod claude;
 pub mod codex;
+pub mod connect;
 pub mod cursor;
 pub mod edit;
 pub mod skills;
@@ -160,6 +161,8 @@ pub struct AgentsReport {
     pub generated_at_ms: i64,
     pub agents: Vec<AgentReport>,
     pub disconnected: Vec<Disconnected>,
+    /// Which agents can use DiskPilot's own MCP server.
+    pub diskpilot: Vec<connect::DiskPilotLink>,
 }
 
 /// Inputs for one analysis.
@@ -223,11 +226,17 @@ pub fn analyze(input: &Input) -> (AgentsReport, Vec<Recommendation>) {
             at_ms: s.at_ms,
         })
         .collect();
+    let exe = crate::mcp::command_path();
+    let diskpilot = agents
+        .iter()
+        .filter_map(|a| connect::status(input.ctx, &a.id, exe.as_deref()))
+        .collect();
     (
         AgentsReport {
             generated_at_ms: input.ctx.now_ms,
             agents,
             disconnected,
+            diskpilot,
         },
         recs,
     )
