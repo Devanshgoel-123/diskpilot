@@ -93,3 +93,46 @@ Keep the same certificate for every release, so SmartScreen reputation carries o
 Pushes to `feat/windows*` branches also build both installers in CI (`installer-windows` in `ci.yml`) and attach them to the run as artifacts, to try on a PC before a release.
 
 Toast notifications need DiskPilot's AppUserModelID, which the installer registers on its Start menu shortcut. A copy run with `pnpm tauri dev` or straight from `target` may show no notifications.
+
+### Microsoft Store
+
+The Store version is the same `diskpilot.exe` in an MSIX package
+(`src-tauri/windows/msix/AppxManifest.xml`, built by
+`scripts/windows/make-msix.ps1`). The Store re-signs it after certification,
+so it needs no certificate of ours, and Windows shows no SmartScreen warning
+for it. DiskPilot sees at run time that it runs from the package: its own
+update checks are off (the Store updates it) and Open at sign-in is not
+offered.
+
+One-time setup:
+
+1. Create a free individual developer account at
+   <https://storedeveloper.microsoft.com> with a personal Microsoft account,
+   and verify your identity.
+2. In Partner Center (<https://aka.ms/submitwindowsapp>), choose **New
+   product** > **MSIX or PWA app** and reserve the name **DiskPilot**.
+3. Open **Product management** > **Product identity** and set three
+   repository variables (Settings > Secrets and variables > Actions >
+   Variables) from it:
+   - `MSIX_IDENTITY_NAME`: Package/Identity/Name
+   - `MSIX_PUBLISHER`: Package/Identity/Publisher (`CN=...`)
+   - `MSIX_PUBLISHER_DISPLAY_NAME`: Package/Properties/PublisherDisplayName
+
+Each release, the Windows jobs upload `microsoft-store-x64` and
+`microsoft-store-arm64` artifacts on the release run. Download both and
+upload the two `.msix` files under **Packages** in a new Store submission.
+Without the variables the packages use a placeholder identity: they build,
+but the Store rejects them.
+
+The package declares two restricted capabilities, which certification asks
+about:
+
+- `runFullTrust`: DiskPilot is a desktop app that reads the whole disk to
+  measure it, like the installed version.
+- `allowElevation`: **Scan faster** restarts DiskPilot as administrator to
+  read the drive's file table.
+
+To try the package on a PC before submitting, use the
+`DiskPilot-windows-*-store-test` artifact from CI on a `feat/microsoft-store`
+branch: import `DiskPilot-test.cer` into **Local Machine > Trusted People**,
+then open the `.msix`.

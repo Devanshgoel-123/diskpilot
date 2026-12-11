@@ -116,6 +116,9 @@ pub struct AppEnvironment {
     /// Why an update cannot be installed in place, such as running straight
     /// from the disk image; `None` when it can.
     pub update_blocked: Option<String>,
+    /// Installed from the Microsoft Store: the Store updates it, so
+    /// DiskPilot's own update checks are off.
+    pub store_managed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

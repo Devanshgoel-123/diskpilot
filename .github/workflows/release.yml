@@ -347,6 +347,30 @@ jobs:
           signed="$RUNNER_TEMP/signed-app/diskpilot.exe"
           powershell -NoProfile -Command "if ((Get-AuthenticodeSignature '$signed').Status -ne 'Valid') { exit 1 }"
           cp "$signed" "src-tauri/target/$TARGET/release/diskpilot.exe"
+      # The Microsoft Store package: the same diskpilot.exe in an MSIX. The
+      # Store re-signs it after certification, so it is not signed here and
+      # is not attached to the release; it is kept as a build artifact to
+      # upload in Partner Center (docs/RELEASING.md). The identity comes from
+      # Partner Center as repository variables; without them a placeholder
+      # identity still checks that the package builds.
+      - name: Build the Microsoft Store package
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $version = $env:TAG -replace '^v', ''
+          ./scripts/windows/make-msix.ps1 -Exe "src-tauri/target/$env:TARGET/release/diskpilot.exe" `
+            -Arch $env:ARCH -Version $version -Out "store/DiskPilot-Store-$env:ARCH.msix"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: microsoft-store-${{ matrix.arch }}
+          path: store/
+          if-no-files-found: error
+          retention-days: 30
       - name: Build the installer
         env:
           TARGET: ${{ matrix.target }}

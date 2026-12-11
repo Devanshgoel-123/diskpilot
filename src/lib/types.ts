@@ -56,6 +56,8 @@ export interface AppEnvironment {
   readOnly: boolean;
   /** Why an update cannot install where the app is (e.g. run from the disk image). */
   updateBlocked: string | null;
+  /** Installed from the Microsoft Store, which updates it. */
+  storeManaged: boolean;
 }
 
 export interface ScanProgress {

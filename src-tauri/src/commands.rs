@@ -92,6 +92,28 @@ pub fn get_environment(state: State<'_, AppState>) -> AppEnvironment {
         update_blocked: std::env::current_exe()
             .ok()
             .and_then(|exe| update_blocked(&exe)),
+        store_managed: store_managed(),
+    }
+}
+
+/// Is this DiskPilot running from its Microsoft Store (MSIX) package?
+/// Asked of Windows at run time, so the same program serves the installer
+/// download and the Store.
+fn store_managed() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
+        use windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+        let mut len: u32 = 0;
+        // SAFETY: asking for the length only; a null buffer with length 0
+        // is the documented way to do that.
+        let rc = unsafe { GetCurrentPackageFullName(&mut len, std::ptr::null_mut()) };
+        // Unpackaged processes get APPMODEL_ERROR_NO_PACKAGE.
+        rc == ERROR_INSUFFICIENT_BUFFER || rc == ERROR_SUCCESS
+    }
+    #[cfg(not(windows))]
+    {
+        false
     }
 }
 

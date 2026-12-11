@@ -327,7 +327,7 @@ export function AssistantSettings() {
           />
           <Setting
             label="What is sent"
-            description={`Your question, and the storage data the assistant reads to answer it: folder and file names, paths (with your ${words().homeFolder} shown as ~), sizes and categories. File contents are never read or sent. Requests go directly from this Mac to ${status?.host ?? `${label}'s API`}, and your key is sent only there. The assistant has read-only tools and cannot change anything.`}
+            description={`Your question, and the storage data the assistant reads to answer it: folder and file names, paths (with your ${words().homeFolder} shown as ~), sizes and categories. File contents are never read or sent. Requests go directly from this ${words().computer} to ${status?.host ?? `${label}'s API`}, and your key is sent only there. The assistant has read-only tools and cannot change anything.`}
             control={null}
           />
         </>
