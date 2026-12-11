@@ -1515,20 +1515,45 @@ pub struct TrashSummary {
     pub total_files: u64,
 }
 
+/// The last Trash summary, with the Trash folder's modification time it was
+/// made for and when.
+type CachedTrashSummary = Option<(std::time::SystemTime, std::time::Instant, TrashSummary)>;
+static TRASH_SUMMARY: std::sync::Mutex<CachedTrashSummary> = std::sync::Mutex::new(None);
+
+/// A summary is reused for at most this long, even if the Trash folder
+/// itself did not change (something inside an item could have).
+const TRASH_SUMMARY_TTL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
 /// What is in the Trash right now. Read-only.
+///
+/// It labels the Empty Trash button and is asked for whenever the window
+/// regains focus, so it must not measure the whole Trash each time: a Trash
+/// of 370,000 files takes many seconds to walk. The result is reused until
+/// the Trash folder changes (moving something in or out changes it), and a
+/// request that arrives while one is measuring waits for that one.
 #[tauri::command]
 pub async fn get_trash_summary(state: State<'_, AppState>) -> AppResult<TrashSummary> {
     let dir = trash::trash_dir(&state.home);
-    let p = blocking(move || {
-        trash::inventory(&dir, String::new(), now_ms()).map_err(|e| AppError::io(&dir, &e))
+    blocking(move || {
+        let mut cached = TRASH_SUMMARY.lock().unwrap_or_else(|e| e.into_inner());
+        let stamp = std::fs::metadata(&dir).and_then(|m| m.modified()).ok();
+        if let (Some(stamp), Some((t, at, summary))) = (stamp, cached.as_ref()) {
+            if *t == stamp && at.elapsed() < TRASH_SUMMARY_TTL {
+                return Ok(summary.clone());
+            }
+        }
+        let p =
+            trash::inventory(&dir, String::new(), now_ms()).map_err(|e| AppError::io(&dir, &e))?;
+        let summary = TrashSummary {
+            access: p.access,
+            items: p.entries.len(),
+            total_bytes: p.total_bytes,
+            total_files: p.total_files,
+        };
+        *cached = stamp.map(|t| (t, std::time::Instant::now(), summary.clone()));
+        Ok(summary)
     })
-    .await?;
-    Ok(TrashSummary {
-        access: p.access,
-        items: p.entries.len(),
-        total_bytes: p.total_bytes,
-        total_files: p.total_files,
-    })
+    .await
 }
 
 /// List the Trash as a single-use preview. Only the entries in it can be
