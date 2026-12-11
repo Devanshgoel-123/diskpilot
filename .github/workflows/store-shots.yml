@@ -1,0 +1,31 @@
+name: store-shots (temporary)
+on:
+  push:
+    branches: ["tmp/store-shots"]
+jobs:
+  dump:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Put a real project in the home folder
+        shell: pwsh
+        run: |
+          $proj = "$HOME\code\diskpilot"
+          git clone -q . $proj
+          Push-Location $proj; npm ci --no-audit --no-fund; Pop-Location
+          Copy-Item src-tauri\examples\_store_dump.rs "$proj\src-tauri\examples\"
+      - name: Build and dump
+        shell: pwsh
+        run: |
+          $proj = "$HOME\code\diskpilot"
+          $env:CARGO_TARGET_DIR = "$proj\src-tauri\target"
+          New-Item -ItemType Directory -Force "$proj\dist" | Out-Null
+          Push-Location "$proj\src-tauri"
+          cargo run --release --example _store_dump -- "$env:GITHUB_WORKSPACE\store-preview.json"
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        with: { name: store-preview, path: store-preview.json, retention-days: 3 }
