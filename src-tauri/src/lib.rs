@@ -191,6 +191,7 @@ pub fn run() {
             commands::duplicates_running,
             commands::plan_duplicate_cleanup,
             commands::plan_file_kind_cleanup,
+            commands::plan_storage_cleanup,
             commands::analyze_dev_tools,
             commands::get_dev_tools_report,
             commands::analyze_agents,

@@ -13,13 +13,20 @@ import { TierBadge } from "@/components/shared/TierBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CleanupDialog } from "@/features/recommendations/CleanupDialog";
 import { api, errorMessage } from "@/lib/api";
 import { ALL_CATEGORIES, CATEGORY_META } from "@/lib/categories";
 import { formatBytes, formatCount, formatPercent, formatRelative, tildify } from "@/lib/format";
 import { joinPath, relativeParts } from "@/lib/paths";
 import { words } from "@/lib/platform";
 import { useApp } from "@/lib/store";
-import type { Category, DirectoryEntry, DirectoryListing, Recommendation } from "@/lib/types";
+import type {
+  Category,
+  CleanupRecord,
+  DirectoryEntry,
+  DirectoryListing,
+  Recommendation,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { AppIcon } from "@/components/shared/AppIcon";
@@ -164,6 +171,15 @@ export function ExplorerPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "all">("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "size", desc: true });
+  // Items ticked for removal, from any folder of this scan, with their sizes.
+  // Tied to the scan they were picked in, so a new scan starts with none.
+  const [picked, setPicked] = useState<{ scan: string | null; items: Map<string, number> }>({
+    scan: null,
+    items: new Map(),
+  });
+  const [dialog, setDialog] = useState(false);
+  // Bumped after a cleanup so the folder is listed again without what went.
+  const [reload, setReload] = useState(0);
 
   // Fetch the listing whenever the requested folder (or the scan) changes.
   // State is only set from async callbacks.
@@ -182,7 +198,7 @@ export function ExplorerPage() {
     return () => {
       live = false;
     };
-  }, [summary, requested]);
+  }, [summary, requested, reload]);
 
   const loading = !!requested && listing?.path !== requested && error?.path !== requested;
   const load = useCallback((path: string) => browse(path), [browse]);
@@ -226,6 +242,59 @@ export function ExplorerPage() {
       ALL_CATEGORIES.filter((c) => listing?.entries.some((e) => e.classification.category === c)),
     [listing],
   );
+
+  const scanId = summary?.id ?? null;
+  const chosen = useMemo(
+    () => (picked.scan === scanId ? picked.items : new Map<string, number>()),
+    [picked, scanId],
+  );
+  // Links are never followed or removed, so they cannot be ticked.
+  const pickable = useMemo(() => entries.filter((e) => e.kind !== "symlink"), [entries]);
+  const inFolder = useMemo(() => new Set(listing?.entries.map((e) => e.path)), [listing]);
+  const { chosenPaths, chosenBytes, elsewhere } = useMemo(() => {
+    const paths = [...chosen.keys()];
+    return {
+      chosenPaths: paths,
+      chosenBytes: [...chosen.values()].reduce((a, b) => a + b, 0),
+      elsewhere: paths.filter((p) => !inFolder.has(p)).length,
+    };
+  }, [chosen, inFolder]);
+  const pickedHere = useMemo(
+    () => pickable.filter((e) => chosen.has(e.path)).length,
+    [pickable, chosen],
+  );
+  const allPicked = pickable.length > 0 && pickedHere === pickable.length;
+  const somePicked = pickedHere > 0;
+
+  const update = (change: (items: Map<string, number>) => void) =>
+    setPicked(() => {
+      const items = new Map(chosen);
+      change(items);
+      return { scan: scanId, items };
+    });
+  const togglePick = (e: DirectoryEntry) =>
+    update((items) => {
+      if (items.has(e.path)) items.delete(e.path);
+      else items.set(e.path, e.bytes ?? 0);
+    });
+  const togglePickAll = () =>
+    update((items) => {
+      for (const e of pickable) {
+        if (allPicked) items.delete(e.path);
+        else items.set(e.path, e.bytes ?? 0);
+      }
+    });
+  const createPlan = useCallback(() => api.planStorageCleanup(chosenPaths), [chosenPaths]);
+  const finished = (record: CleanupRecord) => {
+    const done = new Set(record.items.filter((i) => i.status === "succeeded").map((i) => i.target));
+    update((items) => {
+      for (const p of done) items.delete(p);
+    });
+    if (done.size) {
+      setSelected(null);
+      setReload((n) => n + 1);
+    }
+  };
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" }));
@@ -305,12 +374,29 @@ export function ExplorerPage() {
               <table className="w-full table-fixed border-collapse text-[13px]">
                 <thead className="sticky top-0 z-10 bg-background">
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                    <th className="w-9 py-2 pl-4 font-normal">
+                      <input
+                        type="checkbox"
+                        checked={allPicked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = somePicked && !allPicked;
+                        }}
+                        onChange={togglePickAll}
+                        disabled={pickable.length === 0}
+                        aria-label={
+                          allPicked
+                            ? "Clear selection in this folder"
+                            : "Select everything in this folder"
+                        }
+                        className="size-3.5 align-middle accent-[var(--accent)]"
+                      />
+                    </th>
                     <SortHeader
                       label="Name"
                       k="name"
                       sort={sort}
                       onSort={toggleSort}
-                      className="pl-4"
+                      className="pl-1"
                     />
                     <SortHeader
                       label="Size"
@@ -363,7 +449,25 @@ export function ExplorerPage() {
                           selected === e.path && "bg-accent-soft hover:bg-accent-soft",
                         )}
                       >
-                        <td className="truncate pr-2 pl-4">
+                        <td className="pl-4">
+                          <input
+                            type="checkbox"
+                            checked={chosen.has(e.path)}
+                            disabled={e.kind === "symlink"}
+                            onChange={() => togglePick(e)}
+                            onClick={(ev) => ev.stopPropagation()}
+                            onDoubleClick={(ev) => ev.stopPropagation()}
+                            onKeyDown={(ev) => ev.stopPropagation()}
+                            aria-label={`Select ${e.name}`}
+                            title={
+                              e.kind === "symlink"
+                                ? "Links are never followed or removed by DiskPilot."
+                                : undefined
+                            }
+                            className="size-3.5 align-middle accent-[var(--accent)]"
+                          />
+                        </td>
+                        <td className="truncate pr-2 pl-1">
                           <span className="flex min-w-0 items-center gap-2">
                             <EntryIcon entry={e} />
                             <span className="truncate" title={e.name}>
@@ -425,9 +529,36 @@ export function ExplorerPage() {
               </p>
             ) : null}
           </div>
+          <div className="flex shrink-0 items-center gap-3 border-t border-border bg-panel px-4 py-2.5">
+            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground" aria-live="polite">
+              {chosen.size
+                ? `${formatCount(chosen.size)} selected${
+                    elsewhere ? ` (${formatCount(elsewhere)} in other folders)` : ""
+                  } · about ${formatBytes(chosenBytes)} freed once the ${words().trash} is emptied`
+                : `Tick files and folders you no longer need. They go to the ${words().trash} after you review them.`}
+            </p>
+            {chosen.size ? (
+              <Button variant="ghost" onClick={() => setPicked({ scan: scanId, items: new Map() })}>
+                Clear
+              </Button>
+            ) : null}
+            <Button disabled={chosen.size === 0} onClick={() => setDialog(true)}>
+              Review {chosen.size || ""} item{chosen.size === 1 ? "" : "s"}…
+            </Button>
+          </div>
         </div>
         {selected ? <DetailsPanel path={selected} onClose={() => setSelected(null)} /> : null}
       </div>
+      {dialog ? (
+        <CleanupDialog
+          open={dialog}
+          ids={chosenPaths}
+          allowedMethods={["trash"]}
+          createPlan={createPlan}
+          onOpenChange={setDialog}
+          onFinished={finished}
+        />
+      ) : null}
     </>
   );
 }

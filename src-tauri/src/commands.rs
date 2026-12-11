@@ -1414,6 +1414,37 @@ pub fn get_duplicates(state: State<'_, AppState>) -> Option<DuplicateReport> {
     state.duplicates().report.clone()
 }
 
+/// A single-use plan to move `recs` to the Trash. Shared by everything the
+/// user picks by hand: duplicate copies, files by type and items in Storage.
+/// Checks every path on disk, so it runs off the async runtime.
+fn trash_plan(
+    kind: &str,
+    (recs, rejected): (Vec<Recommendation>, Vec<crate::model::PlanRejection>),
+    root: &Path,
+    home: &Path,
+) -> CleanupPlan {
+    let now = now_ms();
+    let ids: Vec<String> = recs.iter().map(|r| r.id.clone()).collect();
+    let mut plan = planner::build_plan(
+        unique_id(kind, now),
+        &recs,
+        &ids,
+        CleanupMethod::Trash,
+        root,
+        home,
+        now,
+    );
+    plan.rejected.extend(rejected);
+    plan
+}
+
+/// Keeps `plan` for execution, dropping plans that have expired.
+fn remember_plan(state: &AppState, plan: &CleanupPlan) {
+    let mut plans = state.plans();
+    plans.retain(|_, p| plan.created_at_ms - p.created_at_ms < planner::PLAN_TTL_MS);
+    plans.insert(plan.id.clone(), plan.clone());
+}
+
 /// A previewable plan to move the chosen copies to the Trash. Paths must come
 /// from the last search; every group keeps a copy, and each chosen copy is
 /// compared byte for byte with one that stays. Nothing is changed.
@@ -1427,34 +1458,20 @@ pub async fn plan_duplicate_cleanup(
         .report
         .clone()
         .ok_or_else(|| AppError::Other("Search for duplicates first.".into()))?;
-    let root = cleanup_root(&state);
-    let home = state.home.clone();
-    let now = now_ms();
+    let (root, home) = (cleanup_root(&state), state.home.clone());
     let plan = blocking(move || {
         let classifier = Classifier::new(&home);
         let classify = |p: &Path| classifier.classify_path(p, false, &crate::classifier::FsProbe);
-        let (recs, rejected) = duplicates::removal_recommendations(&report, &paths, &classify);
+        let chosen = duplicates::removal_recommendations(&report, &paths, &classify);
         let kept = duplicates::kept_copies(&report, &paths);
-        let ids: Vec<String> = recs.iter().map(|r| r.id.clone()).collect();
-        let mut plan = planner::build_plan(
-            unique_id("duplicates", now),
-            &recs,
-            &ids,
-            CleanupMethod::Trash,
-            &root,
-            &home,
-            now,
-        );
+        let mut plan = trash_plan("duplicates", chosen, &root, &home);
         for item in &mut plan.items {
             item.keep_copy = kept.get(&item.path).cloned();
         }
-        plan.rejected.extend(rejected);
         Ok(plan)
     })
     .await?;
-    let mut plans = state.plans();
-    plans.retain(|_, p| now - p.created_at_ms < planner::PLAN_TTL_MS);
-    plans.insert(plan.id.clone(), plan.clone());
+    remember_plan(&state, &plan);
     Ok(plan)
 }
 
@@ -1467,34 +1484,48 @@ pub async fn plan_file_kind_cleanup(
     paths: Vec<String>,
 ) -> AppResult<CleanupPlan> {
     let outcome = last_scan(&state)?;
-    let root = cleanup_root(&state);
-    let home = state.home.clone();
-    let now = now_ms();
+    let (root, home) = (cleanup_root(&state), state.home.clone());
     let plan = blocking(move || {
         let classifier = Classifier::new(&home);
         let classify = |p: &Path| classifier.classify_path(p, false, &crate::classifier::FsProbe);
-        let (recs, rejected) = crate::filekinds::removal_recommendations(
+        let chosen = crate::filekinds::removal_recommendations(
             &outcome.summary.file_kinds,
             &paths,
             &classify,
         );
-        let ids: Vec<String> = recs.iter().map(|r| r.id.clone()).collect();
-        let mut plan = planner::build_plan(
-            unique_id("file-kinds", now),
-            &recs,
-            &ids,
-            CleanupMethod::Trash,
-            &root,
-            &home,
-            now,
-        );
-        plan.rejected.extend(rejected);
-        Ok(plan)
+        Ok(trash_plan("file-kinds", chosen, &root, &home))
     })
     .await?;
-    let mut plans = state.plans();
-    plans.retain(|_, p| now - p.created_at_ms < planner::PLAN_TTL_MS);
-    plans.insert(plan.id.clone(), plan.clone());
+    remember_plan(&state, &plan);
+    Ok(plan)
+}
+
+/// A previewable plan to move files and folders picked in Storage to the
+/// Trash. Folders must have been measured by the last scan. Every item goes
+/// through the same safety checks as any other cleanup; nothing is changed
+/// here.
+#[tauri::command]
+pub async fn plan_storage_cleanup(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> AppResult<CleanupPlan> {
+    let outcome = last_scan(&state)?;
+    let (root, home) = (cleanup_root(&state), state.home.clone());
+    let plan = blocking(move || {
+        let classifier = Classifier::new(&home);
+        let classify = |p: &Path, is_dir: bool| {
+            classifier.classify_path(p, is_dir, &crate::classifier::FsProbe)
+        };
+        let chosen = crate::cleanup::chosen::removal_recommendations(
+            &paths,
+            &outcome.index,
+            &home,
+            &classify,
+        );
+        Ok(trash_plan("storage", chosen, &root, &home))
+    })
+    .await?;
+    remember_plan(&state, &plan);
     Ok(plan)
 }
 
