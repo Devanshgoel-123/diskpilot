@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>DiskPilot: find out what fills your Mac</title>
+    <title>DiskPilot: find out what fills your Mac or PC</title>
     <meta
       name="description"
-      content="DiskPilot is a free, open-source Mac app that explains what fills your disk and cleans it up safely: Docker, Xcode, node_modules, build output, editor and AI agent data, with a preview before anything moves. It also shows what your AI coding agents may do and finds the key files you've lost track of."
+      content="DiskPilot is a free, open-source app for Mac and Windows that explains what fills your disk and cleans it up safely: Docker, Xcode, node_modules, build output, editor and AI agent data, with a preview before anything moves. It also shows what your AI coding agents may do and finds the key files you've lost track of."
     />
     <meta name="theme-color" content="#121316" />
     <meta name="color-scheme" content="dark light" />
@@ -16,10 +16,10 @@
     <meta property="og:url" content="https://diskpilot.live/" />
     <meta property="og:site_name" content="DiskPilot" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="DiskPilot: your Mac is full. Find out why." />
+    <meta property="og:title" content="DiskPilot: your disk is full. Find out why." />
     <meta
       property="og:description"
-      content="Free, open-source storage intelligence for developers. See what Docker, Xcode, node_modules and AI tools left on your Mac, and clean it up without guessing."
+      content="Free, open-source storage intelligence for developers. See what Docker, Xcode, node_modules and AI tools left on your Mac or PC, and clean it up without guessing."
     />
     <meta property="og:image" content="https://diskpilot.live/og-v2.png" />
     <meta property="og:image:secure_url" content="https://diskpilot.live/og-v2.png" />
@@ -31,7 +31,7 @@
       content="DiskPilot's Overview showing disk usage by category and cleanup suggestions"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="DiskPilot: your Mac is full. Find out why." />
+    <meta name="twitter:title" content="DiskPilot: your disk is full. Find out why." />
     <meta
       name="twitter:description"
       content="Free, open-source storage intelligence for developers. Clean up without guessing."
@@ -148,6 +148,7 @@
             href="https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot.dmg"
             data-track="download"
             data-where="nav"
+            data-dl
             >Download</a
           >
           <button
@@ -169,14 +170,15 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap">
           <p class="hero-tag">
-            <span class="dot-live" aria-hidden="true"></span>Free and open source for macOS
+            <span class="dot-live" aria-hidden="true"></span>Now on Windows · free and open source
           </p>
-          <h1 id="hero-title">Your Mac is full.<br />Let's find out why.</h1>
+          <h1 id="hero-title">Your disk is full.<br />Let's find out why.</h1>
           <div class="hero-row">
             <p class="lede">
               DiskPilot shows what's eating your storage, finds what Docker, Xcode, node_modules and
               your AI tools left behind, and cleans it up only after you've reviewed it. New in
-              0.6.7: see what your AI coding agents are allowed to do.
+              0.6.8: DiskPilot for Windows, with Docker and WSL disks, the Recycle Bin and Windows'
+              own leftovers.
             </p>
             <div class="hero-cta">
               <div class="cta-row">
@@ -185,6 +187,7 @@
                   href="https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot.dmg"
                   data-track="download"
                   data-where="hero"
+                  data-dl
                 >
                   <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
                   Download for Mac
@@ -203,7 +206,8 @@
               </div>
               <!-- site:proof -->
               <p class="fine">
-                MIT licensed. macOS 11 or later, Apple silicon and Intel.
+                MIT licensed. macOS 11 or later, and Windows 10 or 11.
+                <a href="#install">Other downloads</a>.
                 <span class="release" data-release hidden></span>
               </p>
             </div>
@@ -234,7 +238,9 @@
                 />
               </picture>
             </div>
-            <figcaption>The real app. Numbers come from a sample scan, not your Mac.</figcaption>
+            <figcaption>
+              The real app. Numbers come from a sample scan, not your computer.
+            </figcaption>
           </figure>
         </div>
       </section>
@@ -833,26 +839,27 @@
       <section class="section privacy" id="privacy" aria-labelledby="privacy-title">
         <div class="wrap">
           <div class="head">
-            <h2 id="privacy-title">Your files never leave your Mac.</h2>
+            <h2 id="privacy-title">Your files never leave your computer.</h2>
             <p>
-              Scanning, analysis and cleanup all run on this Mac. DiskPilot asks for your email when
-              it first opens, so you hear about updates.
+              Scanning, analysis and cleanup all run on your computer. DiskPilot asks for your email
+              when it first opens, so you hear about updates.
               <a href="/privacy">What is sent, and why</a>.
             </p>
           </div>
           <div class="privacy-grid">
             <div class="ledger">
-              <h3>Stays on this Mac</h3>
+              <h3>Stays on your computer</h3>
               <ul>
                 <li>Every scan, size and path</li>
                 <li>Cleanup history and saved results</li>
                 <li>
-                  The list of key files and your labels, encrypted with a key in your Keychain
+                  The list of key files and your labels, encrypted with a key in your Keychain or
+                  Credential Manager
                 </li>
                 <li>Private folders such as Mail and Messages, which DiskPilot only ever sizes</li>
                 <li>
-                  Your files' contents, which DiskPilot only reads on your Mac to find duplicates
-                  and tell keys from certificates
+                  Your files' contents, which DiskPilot only reads on your computer to find
+                  duplicates and tell keys from certificates
                 </li>
               </ul>
             </div>
@@ -860,12 +867,12 @@
               <h3>Only when you ask the assistant</h3>
               <p>
                 The optional assistant answers questions like “What can I safely clean up?” with
-                your own API key from Anthropic, OpenAI or OpenRouter, kept in the macOS Keychain.
-                It's off until you turn it on.
+                your own API key from Anthropic, OpenAI or OpenRouter, kept in the macOS Keychain or
+                Windows Credential Manager. It's off until you turn it on.
               </p>
               <ul>
                 <li>Your question and the storage data it needs: names, paths and sizes</li>
-                <li>Sent straight from your Mac to the provider you chose</li>
+                <li>Sent straight from your computer to the provider you chose</li>
                 <li>Read-only: it can't delete, move or run anything</li>
               </ul>
             </div>
@@ -873,7 +880,7 @@
               <h3>Sent once, when you sign up</h3>
               <ul>
                 <li>Your email, for news about updates and the occasional feedback request</li>
-                <li>The DiskPilot and macOS versions, and Apple silicon or Intel</li>
+                <li>The DiskPilot and macOS or Windows versions, and the processor type</li>
                 <li>Never anything about your files. Ask to change or delete it any time</li>
               </ul>
             </div>
@@ -881,7 +888,7 @@
               <h3>Checkable</h3>
               <ul>
                 <li>Open source under the MIT license</li>
-                <li>Signed with a Developer ID and notarized by Apple</li>
+                <li>On the Mac, signed with a Developer ID and notarized by Apple</li>
                 <li>Every release lists the SHA-256 checksum of its download</li>
               </ul>
             </div>
@@ -976,7 +983,8 @@
           <div class="head">
             <h2 id="install-title">Up and running in a minute.</h2>
             <p>
-              One download for Apple silicon and Intel Macs, macOS 11 or later.
+              One download for Apple silicon and Intel Macs, macOS 11 or later. On Windows, see
+              <a href="#install-windows">Windows</a> below.
               <span class="release" data-release hidden></span>
             </p>
           </div>
@@ -1041,6 +1049,68 @@ brew install --cask diskpilot</code></pre>
             <pre><code>shasum -a 256 DiskPilot.dmg
 spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg</code></pre>
           </div>
+
+          <div class="head head-windows" id="install-windows">
+            <h2>On Windows</h2>
+            <p>
+              Windows 10 or 11. Installs for your account only, so no administrator rights needed.
+            </p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Download</h3>
+              <p>
+                Get
+                <a
+                  href="https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot-Setup-x64.exe"
+                  data-track="download"
+                  data-where="install"
+                  data-platform="windows"
+                  >DiskPilot-Setup-x64.exe</a
+                >, or
+                <a
+                  href="https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot-Setup-arm64.exe"
+                  data-track="download"
+                  data-where="install"
+                  data-platform="windows"
+                  >the Arm build</a
+                >
+                for Windows on Arm PCs.
+              </p>
+            </li>
+            <li>
+              <h3>Run the installer</h3>
+              <p>
+                The installer isn't code-signed yet, so Windows SmartScreen may say “Windows
+                protected your PC.” Click <strong>More info</strong>, then
+                <strong>Run anyway</strong>. Check the download first if you'd like to be sure.
+              </p>
+            </li>
+            <li>
+              <h3>Open it</h3>
+              <p>DiskPilot is in the Start menu. It updates itself, and each update is signed.</p>
+            </li>
+            <li>
+              <h3>Scan</h3>
+              <p>
+                Click Scan. Nothing is removed until you review a cleanup, and it goes to the
+                Recycle Bin first.
+              </p>
+            </li>
+          </ol>
+
+          <div class="verify">
+            <div>
+              <h3>Check the Windows download</h3>
+              <p>
+                Compare the file's SHA-256 with the one listed on the release, and check that GitHub
+                Actions built it from this repository with
+                <code>gh attestation verify</code>.
+              </p>
+            </div>
+            <pre><code>Get-FileHash DiskPilot-Setup-x64.exe -Algorithm SHA256
+gh attestation verify DiskPilot-Setup-x64.exe -R Devanshgoel-123/diskpilot</code></pre>
+          </div>
           <p class="note">
             Windows releases: free code signing provided by
             <a href="https://about.signpath.io" target="_blank" rel="noopener">SignPath.io</a>,
@@ -1104,7 +1174,7 @@ spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg<
               </summary>
               <p>
                 Only a little, and never anything about your files. When DiskPilot first opens it
-                asks for your email and sends it to diskpilot.live with the app and macOS versions,
+                asks for your email and sends it to diskpilot.live with the app and system versions,
                 so you hear about updates. Once a day it asks GitHub whether a newer version exists;
                 you can turn that off in Settings. The optional assistant uses the network only when
                 you ask it something, and it never sends file contents.
@@ -1143,9 +1213,12 @@ spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg<
                 </svg>
               </summary>
               <p>
-                Yes. From version 0.5.1, every release is signed with a Developer ID and notarized
-                by Apple, so macOS opens it without a warning. DiskPilot is also open source, so you
-                can read every line, check how each release was built, or build it yourself.
+                Yes. From version 0.5.1, every Mac release is signed with a Developer ID and
+                notarized by Apple, so macOS opens it without a warning. The Windows installer isn't
+                code-signed yet, so SmartScreen may warn the first time; its updates are signed, and
+                every download carries a checksum and a GitHub build record. DiskPilot is also open
+                source, so you can read every line, check how each release was built, or build it
+                yourself.
               </p>
             </details>
             <details>
@@ -1153,20 +1226,19 @@ spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg<
                 Is there a Windows version?<svg aria-hidden="true"><use href="#i-plus" /></svg>
               </summary>
               <p>
-                Not yet. It's planned after signed macOS releases. The engine is Rust and the shell
-                is Tauri, which already builds for Windows; the work is teaching DiskPilot how
-                Windows stores things, with the same rules: NTFS-aware sizes, OneDrive placeholders
-                left alone, the Recycle Bin first, Docker's WSL disk explained, and system folders
-                off limits. Watch the
+                Yes, from version 0.6.8, for Windows 10 and 11 on x64 and Arm. It follows the same
+                rules as on the Mac: NTFS-aware sizes, OneDrive placeholders left alone, the Recycle
+                Bin first, Docker's and WSL's virtual disks explained and compacted, and system
+                folders off limits. <a href="#install-windows">Install it</a>, and report anything
+                odd on
                 <a
-                  href="https://github.com/Devanshgoel-123/diskpilot"
+                  href="https://github.com/Devanshgoel-123/diskpilot/issues/new"
                   data-track="github"
                   data-where="faq"
                   target="_blank"
                   rel="noopener"
-                  >GitHub repository</a
-                >
-                to hear when a preview is ready.
+                  >GitHub</a
+                >.
               </p>
             </details>
           </div>
@@ -1184,6 +1256,7 @@ spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg<
               href="https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot.dmg"
               data-track="download"
               data-where="footer-cta"
+              data-dl
             >
               <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
               Download for Mac
