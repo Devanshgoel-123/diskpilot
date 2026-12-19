@@ -94,6 +94,14 @@ describe("Fast scan", () => {
     expect(screen.getByText("Administrator rights were not granted.")).toBeInTheDocument();
   });
 
+  it("is not offered in the Microsoft Store version, which may not elevate", async () => {
+    setOs("windows");
+    useApp.setState({ env: { storeManaged: true } as never });
+    renderControl();
+    await screen.findByRole("button", { name: /What to scan/ });
+    expect(screen.queryByRole("button", { name: /Faster whole-drive scan/ })).toBeNull();
+  });
+
   it("is not offered for the user folder", async () => {
     setOs("windows");
     useApp.setState({ scanRoot: null });

@@ -80,16 +80,20 @@ export function FastScanDialog({ onClose }: { onClose: () => void }) {
  * covers a whole drive and DiskPilot is not administrator. Nothing otherwise.
  */
 export function FastScanOffer({ size = "default" }: { size?: "default" | "lg" }) {
-  const { drives, scanRoot, elevated, scanning } = useApp(
+  const { drives, scanRoot, elevated, scanning, storeManaged } = useApp(
     useShallow((s) => ({
       drives: s.drives,
       scanRoot: s.scanRoot,
       elevated: s.elevated,
       scanning: s.scanning,
+      storeManaged: !!s.env?.storeManaged,
     })),
   );
   const [open, setOpen] = useState(false);
-  if (!isWindows() || elevated || scanning || !isDriveRoot(scanRoot, drives)) return null;
+  // The Store package may not elevate (no allowElevation capability), so it never offers this.
+  if (!isWindows() || storeManaged || elevated || scanning || !isDriveRoot(scanRoot, drives)) {
+    return null;
+  }
   return (
     <>
       <Button variant="ghost" size={size} onClick={() => setOpen(true)}>

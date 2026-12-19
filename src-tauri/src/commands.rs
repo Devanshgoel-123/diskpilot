@@ -277,6 +277,13 @@ pub fn is_elevated() -> bool {
 /// one starts. Fails if they decline or on other platforms.
 #[tauri::command]
 pub fn relaunch_elevated(app: AppHandle) -> AppResult<()> {
+    // The Store package has no allowElevation capability: Windows would refuse,
+    // and certification rejects packages that try.
+    if store_managed() {
+        return Err(AppError::Other(
+            "The Microsoft Store version of DiskPilot can't run as administrator.".to_string(),
+        ));
+    }
     match crate::platform::relaunch_elevated() {
         Ok(()) => {
             app.exit(0);
@@ -1935,14 +1942,17 @@ fn wsl_fresh_preview(
     .ok_or_else(|| AppError::Other("This disk is no longer there. Refresh the list.".into()))?;
     let root = crate::wsl::system_root();
     let hyperv = method == compact::CompactMethod::Compact && compact::hyperv_available(&root);
-    Ok(compact::build_preview(
-        &disk,
-        method,
-        hyperv,
-        docker.is_some(),
-        &root,
-    ))
+    let mut preview = compact::build_preview(&disk, method, hyperv, docker.is_some(), &root);
+    // The Store package has no allowElevation capability, so it may not start
+    // an administrator step. A blocked preview is never stored for review, so
+    // it cannot be executed either.
+    if preview.blocked.is_none() && store_managed() && preview.steps.iter().any(|s| s.elevated) {
+        preview.blocked = Some(STORE_NO_ADMIN_COMPACT.into());
+    }
+    Ok(preview)
 }
+
+const STORE_NO_ADMIN_COMPACT: &str = "Compacting needs administrator rights, which the Microsoft Store version of DiskPilot can't use. Run wsl --shutdown, then compact the .vhdx from an administrator PowerShell (Optimize-VHD -Mode Full) or diskpart, or use the DiskPilot installer from diskpilot.live.";
 
 #[tauri::command]
 pub async fn wsl_compact_preview(

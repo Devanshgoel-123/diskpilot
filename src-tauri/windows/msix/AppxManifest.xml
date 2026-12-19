@@ -50,8 +50,9 @@
   <Capabilities>
     <!-- A desktop app: it reads the disk the way the installed version does. -->
     <rescap:Capability Name="runFullTrust" />
-    <!-- "Scan faster" restarts DiskPilot as administrator to read the drive's file table. -->
-    <rescap:Capability Name="allowElevation" />
+    <!-- No allowElevation: certification denied it (10.6.3), so the Store build never
+         restarts itself as administrator and the fast file-table scan is offered only in the
+         installer download (see storeManaged). -->
     <!-- Signup, update notes, and the optional assistant. -->
     <Capability Name="internetClient" />
   </Capabilities>

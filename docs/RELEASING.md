@@ -124,13 +124,15 @@ upload the two `.msix` files under **Packages** in a new Store submission.
 Without the variables the packages use a placeholder identity: they build,
 but the Store rejects them.
 
-The package declares two restricted capabilities, which certification asks
+The package declares one restricted capability, which certification asks
 about:
 
 - `runFullTrust`: DiskPilot is a desktop app that reads the whole disk to
   measure it, like the installed version.
-- `allowElevation`: **Scan faster** restarts DiskPilot as administrator to
-  read the drive's file table.
+
+Do not add `allowElevation`: certification denied it (policy 10.6.3,
+December 2026). The Store build hides **Faster whole-drive scan**, which
+restarts DiskPilot as administrator; the installer download keeps it.
 
 To try the package on a PC before submitting, use the
 `DiskPilot-windows-*-store-test` artifact from CI on a `feat/microsoft-store`
