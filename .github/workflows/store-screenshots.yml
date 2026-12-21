@@ -58,12 +58,15 @@ jobs:
             New-Item -ItemType Directory -Force $dir | Out-Null
             for ($i = 1; $i -le $count; $i++) {
               $f = [IO.File]::Create("$dir\file$i$ext")
+              $head = [byte[]]::new(64); $rng.NextBytes($head); $f.Write($head, 0, 64)
               $f.SetLength(1024L * $rng.Next($minKB, $maxKB)); $f.Close()
             }
           }
           function Big($path, $mb) {
             New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
-            $f = [IO.File]::Create($path); $f.SetLength([int64]$mb * 1MB + $rng.Next(0, 900000)); $f.Close()
+            $f = [IO.File]::Create($path)
+            $head = [byte[]]::new(64); $rng.NextBytes($head); $f.Write($head, 0, 64)
+            $f.SetLength([int64]$mb * 1MB + $rng.Next(0, 900000)); $f.Close()
           }
           # Projects with dependencies and build output.
           foreach ($p in @(
@@ -127,6 +130,8 @@ jobs:
           Copy-Item "$pics\IMG_2043.jpg" "$h\Downloads\IMG_2043 (1).jpg"
           Copy-Item "$pics\IMG_2043.jpg" "$h\Desktop\IMG_2043.jpg"
           Copy-Item "$h\Downloads\dataset-2024.zip" "$h\Documents\dataset-2024 (copy).zip"
+          Copy-Item "$h\Videos\Captures\Product demo 2026-11-04.mp4" "$h\Downloads\Product demo (final).mp4"
+          Copy-Item "$h\Documents\Backups\phone-backup-2025.zip" "$h\Downloads\phone-backup-2025.zip"
           Copy-Item "$h\Downloads\VSCodeUserSetup-x64-1.96.2.exe" "$h\Desktop\VSCodeUserSetup-x64-1.96.2.exe"
           # Already signed up, and already reported, so nothing is sent.
           $cfg = "$env:APPDATA\dev.diskpilot.app"
