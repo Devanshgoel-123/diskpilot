@@ -1,0 +1,149 @@
+name: Store screenshots
+
+# Installs the Windows build from a Release run on a clean runner, fills the
+# home folder with typical developer data, scans it and saves screenshots of
+# the main pages for the Microsoft Store listing.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Release run that built the installer
+        required: true
+  push:
+    branches: ["store-screenshots"]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  INSTALLER_RUN: ${{ inputs.run_id || '50466246360' }}
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-windows-x64
+          path: installer
+          run-id: ${{ env.INSTALLER_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Sample data
+        shell: pwsh
+        run: |
+          $h = $env:USERPROFILE
+          $rng = New-Object Random 42
+          function Fill($dir, $count, $minKB, $maxKB, $ext) {
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            for ($i = 1; $i -le $count; $i++) {
+              $f = [IO.File]::Create("$dir\file$i$ext")
+              $f.SetLength(1024L * $rng.Next($minKB, $maxKB)); $f.Close()
+            }
+          }
+          function Big($path, $mb) {
+            New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+            $f = [IO.File]::Create($path); $f.SetLength([int64]$mb * 1MB + $rng.Next(0, 900000)); $f.Close()
+          }
+          # Projects with dependencies and build output.
+          foreach ($p in @(
+            @{n='web-dashboard'; pk='{"name":"web-dashboard","version":"2.3.0","dependencies":{"next":"15.5.0","react":"19.1.0"}}'},
+            @{n='api-server'; pk='{"name":"api-server","version":"1.8.2","dependencies":{"express":"5.1.0","prisma":"6.2.0"}}'},
+            @{n='mobile-app'; pk='{"name":"mobile-app","version":"0.9.0","dependencies":{"expo":"53.0.0","react-native":"0.79.0"}}'})) {
+            $d = "$h\Projects\$($p.n)"
+            New-Item -ItemType Directory -Force $d | Out-Null
+            Set-Content "$d\package.json" $p.pk
+            foreach ($m in 'react','react-dom','next','typescript','@babel\core','esbuild','webpack','eslint','prisma','lodash') {
+              Fill "$d\node_modules\$m\dist" 25 200 9000 '.js'
+            }
+            Fill "$d\.next\cache\webpack" 30 2000 12000 '.pack'
+          }
+          $r = "$h\Projects\rust-cli"
+          New-Item -ItemType Directory -Force $r | Out-Null
+          Set-Content "$r\Cargo.toml" "[package]`nname = `"rust-cli`"`nversion = `"0.4.1`"`nedition = `"2021`""
+          Fill "$r\target\debug\deps" 120 3000 20000 '.rlib'
+          Fill "$r\target\release\deps" 60 3000 20000 '.rlib'
+          $py = "$h\Projects\ml-notebook"
+          New-Item -ItemType Directory -Force $py | Out-Null
+          Set-Content "$py\requirements.txt" "torch==2.5.1`nnumpy==2.1.0`npandas==2.2.3"
+          Fill "$py\.venv\Lib\site-packages\torch\lib" 12 40000 90000 '.dll'
+          Fill "$py\.venv\Lib\site-packages\numpy" 40 500 4000 '.pyd'
+          # Package manager caches.
+          Fill "$h\AppData\Local\npm-cache\_cacache\content-v2\sha512" 200 200 8000 ''
+          Fill "$h\AppData\Local\pip\Cache\http-v2" 80 500 9000 ''
+          Fill "$h\.cargo\registry\cache\index.crates.io" 150 100 3000 '.crate'
+          Fill "$h\.gradle\caches\modules-2\files-2.1" 100 500 12000 '.jar'
+          Fill "$h\AppData\Local\Yarn\Cache\v6" 150 100 5000 '.tgz'
+          Fill "$h\AppData\Local\Temp\vscode-logs" 30 100 3000 '.log'
+          # Downloads and videos.
+          Big "$h\Downloads\node-v22.12.0-x64.msi" 31
+          Big "$h\Downloads\Docker Desktop Installer.exe" 612
+          Big "$h\Downloads\VSCodeUserSetup-x64-1.96.2.exe" 98
+          Big "$h\Downloads\android-studio-2024.2.1-windows.exe" 1240
+          Big "$h\Downloads\dataset-2024.zip" 870
+          Big "$h\Videos\Captures\Product demo 2026-11-04.mp4" 1430
+          Big "$h\Videos\Captures\Standup recording.mp4" 760
+          Big "$h\Documents\Backups\phone-backup-2025.zip" 2100
+          # Photos, with a few copies to find as duplicates.
+          Add-Type -AssemblyName System.Drawing
+          $pics = "$h\Pictures\Trip 2026"
+          New-Item -ItemType Directory -Force $pics | Out-Null
+          $colors = @(@('#2b5876','#4e4376'), @('#f0932b','#eb4d4b'), @('#6ab04c','#22a6b3'), @('#e1b12c','#c23616'), @('#273c75','#00a8ff'), @('#8c7ae6','#9c88ff'))
+          for ($i = 0; $i -lt $colors.Count; $i++) {
+            $bmp = New-Object Drawing.Bitmap 2400, 1600
+            $g = [Drawing.Graphics]::FromImage($bmp)
+            $rect = New-Object Drawing.Rectangle 0, 0, 2400, 1600
+            $br = New-Object Drawing.Drawing2D.LinearGradientBrush $rect, ([Drawing.ColorTranslator]::FromHtml($colors[$i][0])), ([Drawing.ColorTranslator]::FromHtml($colors[$i][1])), (30 + 25 * $i)
+            $g.FillRectangle($br, $rect)
+            for ($k = 0; $k -lt 400; $k++) {
+              $c = [Drawing.Color]::FromArgb($rng.Next(10, 50), 255, 255, 255)
+              $s = $rng.Next(20, 220)
+              $g.FillEllipse((New-Object Drawing.SolidBrush $c), $rng.Next(0, 2400), $rng.Next(0, 1600), $s, $s)
+            }
+            $bmp.Save("$pics\IMG_20$(41 + $i).jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          Copy-Item "$pics\IMG_2041.jpg" "$h\Downloads\IMG_2041.jpg"
+          Copy-Item "$pics\IMG_2043.jpg" "$h\Downloads\IMG_2043 (1).jpg"
+          Copy-Item "$pics\IMG_2043.jpg" "$h\Desktop\IMG_2043.jpg"
+          Copy-Item "$h\Downloads\dataset-2024.zip" "$h\Documents\dataset-2024 (copy).zip"
+          Copy-Item "$h\Downloads\VSCodeUserSetup-x64-1.96.2.exe" "$h\Desktop\VSCodeUserSetup-x64-1.96.2.exe"
+          # Already signed up, and already reported, so nothing is sent.
+          $cfg = "$env:APPDATA\dev.diskpilot.app"
+          New-Item -ItemType Directory -Force $cfg | Out-Null
+          Set-Content "$cfg\signup.json" '{"email":"you@example.com","signedUpAtMs":1766300000000,"sent":true,"sentVersion":"0.6.11"}' -Encoding ascii
+          Get-ChildItem $h -Force | Format-Table Name
+
+      - name: Install
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer -Recurse -Filter *Setup*.exe | Select-Object -First 1
+          "Installer: $($setup.Name)"
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Depth 3 -Filter DiskPilot.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw "DiskPilot.exe not found after install" }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          Start-Process $env:EXE
+          Start-Sleep 5
+          node .github/smoke/store-screenshots.mjs store-screenshots
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: store-screenshots
+          path: store-screenshots
+          retention-days: 14
