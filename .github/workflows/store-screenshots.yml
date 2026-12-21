@@ -1,14 +1,10 @@
 name: Store screenshots
 
-# Installs the Windows build from a Release run on a clean runner, fills the
+# Builds the Windows app (with DevTools on, CI only) and runs it on a clean runner, fills the
 # home folder with typical developer data, scans it and saves screenshots of
 # the main pages for the Microsoft Store listing.
 on:
   workflow_dispatch:
-    inputs:
-      run_id:
-        description: Release run that built the installer
-        required: true
   push:
     branches: ["store-screenshots"]
 
@@ -16,26 +12,42 @@ permissions:
   contents: read
   actions: read
 
-env:
-  INSTALLER_RUN: ${{ inputs.run_id || '50466246360' }}
-
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          name: release-windows-x64
-          path: installer
-          run-id: ${{ env.INSTALLER_RUN }}
-          github-token: ${{ github.token }}
+          toolchain: 1.99.1
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+          key: x64-devtools
+      - run: pnpm install --frozen-lockfile
+      # Release builds turn WebView2's DevTools off, so this is the CI-only
+      # build with them on (as in windows-test.yml). Unsigned, never shipped.
+      - name: Build the app with DevTools on
+        shell: bash
+        run: |
+          node -e '
+            const c = require("./src-tauri/tauri.conf.json");
+            const out = { bundle: { createUpdaterArtifacts: false }, app: { windows: c.app.windows.map((w) => ({ ...w,
+              additionalBrowserArgs: "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222 --remote-allow-origins=*" })) } };
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/shots.json", JSON.stringify(out));
+          '
+          pnpm tauri build --ci --target x86_64-pc-windows-msvc --bundles nsis --config "$RUNNER_TEMP/shots.json" --features smoke-test
+          mkdir -p installer
+          cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/DiskPilot_*-setup.exe installer/
 
       - name: Sample data
         shell: pwsh
@@ -135,7 +147,7 @@ jobs:
       - name: Screenshots
         shell: pwsh
         run: |
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
           Start-Process $env:EXE
           Start-Sleep 5
           node .github/smoke/store-screenshots.mjs store-screenshots
