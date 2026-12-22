@@ -12,10 +12,33 @@ inject();
 
 document.documentElement.classList.add("js");
 
+// On Windows, download links marked data-dl point at DiskPilot's Microsoft
+// Store listing instead of the Mac disk image, and "for Mac" in their label
+// reads "for Windows". The Store copy is signed by Microsoft, so SmartScreen
+// stays quiet, and the Store keeps it up to date. The direct installers are
+// still offered in the install section.
+const STORE_URL = "https://apps.microsoft.com/detail/9NC72N4SRNK0?mode=direct";
+const ua = navigator.userAgentData;
+const onWindows = ua?.platform ? ua.platform === "Windows" : /Windows/.test(navigator.userAgent);
+if (onWindows) {
+  document.documentElement.classList.add("os-windows");
+  document.querySelectorAll("[data-dl]").forEach((link) => {
+    link.href = STORE_URL;
+    link.dataset.platform = "windows-store";
+    for (const node of link.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE)
+        node.textContent = node.textContent.replace("for Mac", "for Windows");
+    }
+  });
+}
+
 // Count clicks on download and GitHub links by where they were placed.
 document.querySelectorAll("[data-track]").forEach((link) => {
   link.addEventListener("click", () => {
-    track(link.dataset.track, { where: link.dataset.where ?? "unknown" });
+    track(link.dataset.track, {
+      where: link.dataset.where ?? "unknown",
+      ...(link.dataset.track === "download" ? { platform: link.dataset.platform ?? "mac" } : {}),
+    });
   });
 });
 
