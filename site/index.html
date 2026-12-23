@@ -258,18 +258,37 @@
         </div>
       </section>
 
-      <!-- 1b. New in 0.6.7 -->
+      <!-- 1b. New in 0.6.10 -->
       <section class="section new" id="new" aria-labelledby="new-title">
         <div class="wrap">
           <div class="head head-split">
-            <h2 id="new-title">New in DiskPilot 0.6.7</h2>
+            <h2 id="new-title">New in DiskPilot 0.6.10</h2>
             <p>
-              A page for the AI coding agents on your Mac: what they may do, what they connect to
-              and what they have installed. Plus the key files you've lost track of, and a Storage
-              view that shows what fills each folder.
+              Pick any file or folder to remove, let your AI coding agent ask DiskPilot what is
+              filling your disk, and run it all on Windows, from the Microsoft Store.
             </p>
           </div>
           <div class="new-grid">
+            <article class="new-item reveal">
+              <div class="window">
+                <img
+                  data-shot="new-remove"
+                  src="/shots/new-remove-dark.webp"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                  alt="Storage on Windows, Folders view: 24.3 GB in 39 items, a checkbox on every file and folder, and a note to tick what you no longer need and review it before it goes to the Recycle Bin."
+                />
+              </div>
+              <h3>Remove any file or folder yourself</h3>
+              <p>
+                Storage now has a checkbox on every file and folder. Tick what you no longer need,
+                in as many folders as you like, then Review to see exactly what goes and how much
+                space you get back. It goes to the Trash or Recycle Bin, and the usual protections
+                still apply.
+              </p>
+            </article>
             <article class="new-item reveal">
               <div class="window">
                 <img
@@ -279,73 +298,53 @@
                   height="800"
                   loading="lazy"
                   decoding="async"
-                  alt="The AI Agents page: Claude Code, Codex and Cursor listed, Claude Code selected, a warning that 2 settings let it act without asking, and Needs a look listing a default mode that never asks and any terminal command allowed."
+                  alt="The AI Agents page: Claude Code, Codex and Cursor listed, Claude Code selected, with its settings and what needs a look."
                 />
               </div>
-              <h3>What your AI agents may do</h3>
+              <h3>Ask DiskPilot from your AI agent</h3>
               <p>
-                Claude Code, Codex, Cursor and Antigravity, in plain words. Settings that let an
-                agent run commands or work outside its sandbox without asking come first. Remove a
-                rule in one click; DiskPilot saves a copy of the settings file before it changes
-                anything.
+                Connect Claude Code, Codex, Cursor or Antigravity from the AI Agents page, and your
+                agent can answer “what is filling my disk?” from DiskPilot's last scan. It runs on
+                your computer and is read-only: cleaning up still happens in DiskPilot, after you
+                review it.
               </p>
             </article>
             <article class="new-item reveal">
               <div class="window">
                 <img
-                  data-shot="new-mcp"
-                  src="/shots/new-mcp-dark.webp"
+                  data-shot="new-windows"
+                  src="/shots/new-windows-dark.webp"
                   width="1280"
-                  height="800"
+                  height="720"
                   loading="lazy"
                   decoding="async"
-                  alt="MCP servers for Claude Code: github and postgres-local connected, linear off in this project, each with a Disconnect button."
+                  alt="DiskPilot on Windows: the Overview of a 149 GB Windows (C:) drive, its drives, the Windows system files with the tool that frees each one, and where the space goes."
                 />
               </div>
-              <h3>What they connect to and run</h3>
+              <h3>DiskPilot for Windows</h3>
               <p>
-                Every MCP server, plugin and skill each agent has. Disconnect a server you no longer
-                use and reconnect it later exactly as it was, or find the skills you haven't used in
-                30 days. Keys and tokens are never shown.
+                The same app on Windows 10 and 11, now in the Microsoft Store: drives, the Recycle
+                Bin, installed programs and Store apps, WSL and Docker virtual disks, and Windows'
+                own system files explained but never removed.
               </p>
             </article>
             <article class="new-item reveal">
               <div class="window">
                 <img
-                  data-shot="new-keys"
-                  src="/shots/new-keys-dark.webp"
+                  data-shot="new-cleanup"
+                  src="/shots/new-cleanup-dark.webp"
                   width="1280"
-                  height="800"
+                  height="720"
                   loading="lazy"
                   decoding="async"
-                  alt="Keys and secrets: 4 of 6 key files need attention. acme-prod.pem is in Downloads and readable by other accounts, with Make private and Show buttons; an .env file is in a git project and not in .gitignore."
+                  alt="Cleanup on Windows: 30 items, 10 likely safe and 20 to review first, with build output, package caches and an old installer, each with its size."
                 />
               </div>
-              <h3>Keys you've lost track of</h3>
+              <h3>Faster, steadier cleanup</h3>
               <p>
-                Private keys, .env files and cloud credentials found by your scan, with what makes
-                each one risky: readable by other accounts, sitting in Downloads, or in a git
-                project without a .gitignore entry. Make a key private in one click. Contents are
-                never shown or sent.
-              </p>
-            </article>
-            <article class="new-item reveal">
-              <div class="window">
-                <img
-                  data-shot="new-storage"
-                  src="/shots/new-storage-dark.webp"
-                  width="1280"
-                  height="800"
-                  loading="lazy"
-                  decoding="async"
-                  alt="Storage, Folders view: 68.4 GB in 104 items, one bar split by folder with Library at 57 percent, 30.7 GB recommended for cleanup with a Review 62 button, and each row's share of the folder."
-                />
-              </div>
-              <h3>What fills each folder</h3>
-              <p>
-                Storage opens on one bar of the folder you're in, split by item, with the part
-                DiskPilot recommends for cleanup hatched. Each row shows its share of the folder,
-                and one button reviews everything recommended inside it.
+                Emptying a Trash with hundreds of thousands of files is about twice as fast, and
+                Stop responds at once. The cleanup preview appears within a second and a half, even
+                for an older scan, and Applications opens faster.
               </p>
             </article>
           </div>
@@ -1137,11 +1136,8 @@ spctl --assess --type open --context context:primary-signature -v DiskPilot.dmg<
 gh attestation verify DiskPilot-Setup-x64.exe -R Devanshgoel-123/diskpilot</code></pre>
           </div>
           <p class="note">
-            Windows releases: free code signing provided by
-            <a href="https://about.signpath.io" target="_blank" rel="noopener">SignPath.io</a>,
-            certificate by
-            <a href="https://signpath.org" target="_blank" rel="noopener">SignPath Foundation</a>.
-            See the <a href="/code-signing">code signing policy</a>.
+            The Microsoft Store copy is signed by Microsoft; the direct installers aren't
+            code-signed yet. See the <a href="/code-signing">code signing policy</a>.
           </p>
           <p class="note">
             Prefer to build it yourself? The

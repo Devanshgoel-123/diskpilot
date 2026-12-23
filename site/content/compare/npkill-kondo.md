@@ -2,8 +2,8 @@
 title: DiskPilot vs npkill and kondo for cleaning projects
 h1: DiskPilot vs npkill and kondo
 nav: vs npkill and kondo
-description: npkill and kondo are command-line tools that delete node_modules and build output from your projects. DiskPilot does that in a Mac app, alongside Docker, Xcode and app caches.
-summary: Fast command-line project cleaners, or a Mac app that covers projects and more.
+description: npkill and kondo are command-line tools that delete node_modules and build output from your projects. DiskPilot does that in a desktop app for Mac and Windows, alongside Docker, Xcode and app caches.
+summary: Fast command-line project cleaners, or a Mac and Windows app that covers projects and more.
 order: 5
 updated: 2026-11-09
 ---
@@ -22,7 +22,7 @@ We make DiskPilot, so we have a bias. npkill and kondo are free, open-source com
 
 |                                             | DiskPilot                    | npkill                | kondo                 |
 | ------------------------------------------- | ---------------------------- | --------------------- | --------------------- |
-| Interface                                   | Mac app                      | Terminal              | Terminal              |
+| Interface                                   | Mac and Windows app          | Terminal              | Terminal              |
 | Price and source                            | Free, MIT                    | Free, open source     | Free, open source     |
 | `node_modules`                              | Yes                          | Yes                   | Yes                   |
 | Rust, Python, Gradle and other build output | Yes                          | No                    | Yes                   |
