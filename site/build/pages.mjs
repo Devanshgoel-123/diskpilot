@@ -364,7 +364,7 @@ const CTA = `<aside class="doc-cta">
               <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
             </a>
             <a class="btn btn-ghost" href="${STORE}" data-track="download" data-where="doc" data-platform="windows-store" data-dl-alt target="_blank" rel="noopener">
-              <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Get it for Windows
+              <svg class="ico" aria-hidden="true"><use href="#i-windows" /></svg>Get it for Windows
             </a>
           </div>
         </aside>`;

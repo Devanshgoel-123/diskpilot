@@ -328,6 +328,13 @@ h3 {
   gap: 10px;
 }
 
+@media (max-width: 480px) {
+  .hero-cta .cta-row .btn,
+  .final .cta-row .btn {
+    flex: 1 1 100%;
+  }
+}
+
 .icon-btn {
   display: inline-grid;
   place-items: center;

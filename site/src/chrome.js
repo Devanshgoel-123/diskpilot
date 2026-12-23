@@ -38,6 +38,7 @@ if (onWindows) {
     link.href = MAC_DMG;
     link.dataset.platform = "mac";
     link.removeAttribute("target");
+    link.querySelector("use")?.setAttribute("href", "#i-apple");
     for (const node of link.childNodes) {
       if (node.nodeType === Node.TEXT_NODE)
         node.textContent = node.textContent.replace("Get it for Windows", "Download for Mac");
