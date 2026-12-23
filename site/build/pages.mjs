@@ -361,10 +361,10 @@ const CTA = `<aside class="doc-cta">
           </div>
           <div class="cta-row">
             <a class="btn btn-primary" href="${DMG}" data-track="download" data-where="doc" data-dl>
-              <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
+              <svg class="ico" aria-hidden="true"><use href="#i-apple" /></svg>Download for Mac
             </a>
-            <a class="btn btn-ghost" href="${STORE}" data-track="download" data-where="doc" data-platform="windows-store" data-dl-alt target="_blank" rel="noopener">
-              <svg class="ico" aria-hidden="true"><use href="#i-windows" /></svg>Get it for Windows
+            <a class="btn btn-primary" href="${STORE}" data-track="download" data-where="doc" data-platform="windows-store" data-dl-alt target="_blank" rel="noopener">
+              <svg class="ico" aria-hidden="true"><use href="#i-windows" /></svg>Download for Windows
             </a>
           </div>
         </aside>`;
