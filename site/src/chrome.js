@@ -17,6 +17,8 @@ document.documentElement.classList.add("js");
 // reads "for Windows". The Store copy is signed by Microsoft, so SmartScreen
 // stays quiet, and the Store keeps it up to date. The direct installers are
 // still offered in the install section.
+const MAC_DMG =
+  "https://github.com/Devanshgoel-123/diskpilot/releases/latest/download/DiskPilot.dmg";
 const STORE_URL = "https://apps.microsoft.com/detail/9NC72N4SRNK0?mode=direct";
 const ua = navigator.userAgentData;
 const onWindows = ua?.platform ? ua.platform === "Windows" : /Windows/.test(navigator.userAgent);
@@ -28,6 +30,17 @@ if (onWindows) {
     for (const node of link.childNodes) {
       if (node.nodeType === Node.TEXT_NODE)
         node.textContent = node.textContent.replace("for Mac", "for Windows");
+    }
+  });
+  // The second button offers the other platform: the Mac disk image here,
+  // the Microsoft Store everywhere else.
+  document.querySelectorAll("[data-dl-alt]").forEach((link) => {
+    link.href = MAC_DMG;
+    link.dataset.platform = "mac";
+    link.removeAttribute("target");
+    for (const node of link.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE)
+        node.textContent = node.textContent.replace("Get it for Windows", "Download for Mac");
     }
   });
 }
