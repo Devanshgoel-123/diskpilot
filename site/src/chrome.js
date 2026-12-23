@@ -27,6 +27,7 @@ if (onWindows) {
   document.querySelectorAll("[data-dl]").forEach((link) => {
     link.href = STORE_URL;
     link.dataset.platform = "windows-store";
+    link.querySelector("use")?.setAttribute("href", "#i-windows");
     for (const node of link.childNodes) {
       if (node.nodeType === Node.TEXT_NODE)
         node.textContent = node.textContent.replace("for Mac", "for Windows");
@@ -41,7 +42,7 @@ if (onWindows) {
     link.querySelector("use")?.setAttribute("href", "#i-apple");
     for (const node of link.childNodes) {
       if (node.nodeType === Node.TEXT_NODE)
-        node.textContent = node.textContent.replace("Get it for Windows", "Download for Mac");
+        node.textContent = node.textContent.replace("Download for Windows", "Download for Mac");
     }
   });
 }
