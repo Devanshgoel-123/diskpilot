@@ -1424,6 +1424,17 @@ mod tests {
     use super::super::tests::{ctx, write};
     use super::*;
 
+    fn set_days_old(path: &Path, days: i64, now_ms: i64) {
+        let secs = (now_ms - days * DAY_MS) / 1000;
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs as u64);
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
     fn env(apps: &[String]) -> Options<'_> {
         Options {
             apps,
@@ -1601,8 +1612,12 @@ mod tests {
         write(&dl.join("Notes.txt"), 3000);
         fs::write(dl.join("Notes (1).txt"), vec![2u8; 3000]).unwrap();
         write(&dl.join("Unknown.pkg"), 4000);
+        let ctx = ctx(home);
+        // Old relative to the test's fixed clock, not the real one, so the
+        // test does not start failing as the real date nears ctx.now_ms.
+        set_days_old(&dl.join("Unknown.pkg"), 60, ctx.now_ms);
         let apps = vec!["Slack".to_string()];
-        let (_, recs) = analyze_with(&ctx(home), &env(&apps));
+        let (_, recs) = analyze_with(&ctx, &env(&apps));
         assert_eq!(
             titles(&recs),
             vec![
