@@ -23,6 +23,7 @@ export const SITE = "https://diskpilot.live";
 export const REPO = "Devanshgoel-123/diskpilot";
 const GITHUB = `https://github.com/${REPO}`;
 const DMG = `${GITHUB}/releases/latest/download/DiskPilot.dmg`;
+const STORE = "https://apps.microsoft.com/detail/9NC72N4SRNK0?mode=direct";
 
 const siteDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const repoDir = dirname(siteDir);
@@ -358,9 +359,14 @@ const CTA = `<aside class="doc-cta">
             <h2>Try it on your own Mac or PC</h2>
             <p>Free and open source. DiskPilot only reads until you review and confirm a cleanup.</p>
           </div>
-          <a class="btn btn-primary" href="${DMG}" data-track="download" data-where="doc" data-dl>
-            <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
-          </a>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="${DMG}" data-track="download" data-where="doc" data-dl>
+              <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Download for Mac
+            </a>
+            <a class="btn btn-ghost" href="${STORE}" data-track="download" data-where="doc" data-platform="windows-store" data-dl-alt target="_blank" rel="noopener">
+              <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>Get it for Windows
+            </a>
+          </div>
         </aside>`;
 
 const FIX = (path) =>
