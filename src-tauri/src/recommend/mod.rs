@@ -429,6 +429,19 @@ mod tests {
     }
 
     #[test]
+    fn deno_folder_with_saved_script_data_is_review_first() {
+        // DENO_DIR also holds location_data: localStorage and Deno KV.
+        let deno = "/Users/test/Library/Caches/deno";
+        let s = summary(vec![loc(deno, 400_000_000, "deno.cache")], vec![]);
+        let recs = run(&s, &DirIndex::new());
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].tier, Tier::ReviewFirst);
+        assert_eq!(recs[0].methods, vec![CleanupMethod::Trash]);
+        assert!(recs[0].alternative.is_none());
+        assert!(recs[0].risks.contains("location_data"));
+    }
+
+    #[test]
     fn small_items_and_unknown_rules_are_ignored() {
         let s = summary(
             vec![

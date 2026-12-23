@@ -335,7 +335,7 @@ pub static DIR_RULES: &[DirRule] = &[
         Cache,
         High,
         "Deno cache",
-        "Downloaded modules, npm packages and compiled TypeScript cached by Deno. Deno downloads and compiles them again when a script runs."
+        "Downloaded modules, npm packages and compiled TypeScript cached by Deno, which it fetches again when a script runs. Its location_data folder holds data saved by scripts (localStorage and Deno KV), which cannot be downloaded again."
     ),
     leaf!(
         "nvm.versions",
