@@ -485,6 +485,11 @@ h3 {
   margin-bottom: 26px;
   font-size: 14px;
   color: var(--ink-2);
+  text-decoration: none;
+}
+
+.hero-tag:hover {
+  color: var(--ink);
 }
 
 .dot-live {
@@ -504,20 +509,12 @@ h1 {
 
 .hero-row {
   display: grid;
-  gap: 28px;
-  margin-top: clamp(28px, 4vw, 40px);
-}
-
-@media (min-width: 900px) {
-  .hero-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 64px;
-  }
+  gap: clamp(28px, 3.5vw, 40px);
+  margin-top: clamp(24px, 3vw, 36px);
 }
 
 .lede {
-  max-width: 54ch;
+  max-width: 58ch;
   font-size: clamp(18px, 1.7vw, 20px);
   line-height: 1.5;
   color: var(--ink-2);
