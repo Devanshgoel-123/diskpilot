@@ -1704,12 +1704,28 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 720px) {
   .privacy-grid {
-    grid-template-columns: 1fr 1.25fr 1fr;
+    grid-template-columns: 1fr 1fr;
   }
   .ledger {
     padding: 28px 28px 28px 0;
+  }
+  .ledger:nth-child(even) {
+    padding-left: 28px;
+    border-left: 1px solid var(--line);
+  }
+  .ledger:nth-last-child(-n + 2):nth-child(odd),
+  .ledger:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (min-width: 1140px) {
+  .privacy-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .ledger {
     border-bottom: 0;
   }
   .ledger + .ledger {
@@ -2028,7 +2044,7 @@ h1 {
 /* ---------- Final ---------- */
 
 .final {
-  padding: var(--sec) 0;
+  padding: var(--sec) 0 clamp(64px, 8vw, 104px);
 }
 
 .final .wrap {
